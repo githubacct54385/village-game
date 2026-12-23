@@ -6,7 +6,17 @@ A co-op, two-player browser game for a parent and their 6-year-old. Two people s
 
 ![Main menu](docs/screenshots/menu.png)
 
-This is a **first draft of Chapter One**. The playable part is the Raft Run (stage 7). The other stages are still to come.
+This is a **first draft of Chapter One**. New Game starts at the beginning of Stage 1 and plays straight through what's built so far:
+
+1. **Meet the Stinky Fishmonger.** Walk up to him and press your action key. He gives you your quest.
+2. **Walk to the old bridge** (both players go to the right edge).
+3. **Solve the first puzzle.** A gate blocks the bridge. Dad is strong enough to push the heavy rock onto the pressure plate to open it. The son is too small to push it. (Standing on the plate also opens the gate.)
+
+![Meet the Fishmonger](docs/screenshots/stage1-fishmonger.png)
+
+![The old bridge puzzle](docs/screenshots/stage1-bridge-puzzle.png)
+
+The Raft Run (stage 7) is also playable from the Test menu. The other stages are still to come. See [the plan](docs/PLAN.md).
 
 ![Raft Run](docs/screenshots/raft-play.png)
 
@@ -15,9 +25,9 @@ This is a **first draft of Chapter One**. The playable part is the Raft Run (sta
 | | Dad | Son |
 |---|---|---|
 | Move | Arrow keys | W A S D |
-| Attack | Right Shift or `/` | E |
+| Action / attack | Right Shift or `/` | E |
 
-Esc or P pauses. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
+Esc or P pauses. On the old bridge, R resets the puzzle. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 
 ## Difficulty
 

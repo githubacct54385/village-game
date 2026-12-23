@@ -15,12 +15,18 @@
   }
   function note(text) { $('noteText').textContent = text; show('note'); }
   function toMenu() {
-    Raft.stop();
+    stopAll();
     $('continue').disabled = !save;
     show('menu');
     $('continue').disabled ? $('newgame').focus() : $('continue').focus();
   }
-  function play(fromCheckpoint, test) { show(null); $('game').focus(); Raft.start(fromCheckpoint, test); }
+  const RUNNERS = { 1: Stage1, 7: Raft };
+  function stopAll() { Object.values(RUNNERS).forEach(r => r.stop()); }
+  function play(stageId, fromCheckpoint, test) {
+    const runner = RUNNERS[stageId];
+    if (!runner) { note('That stage is not built yet.'); return; }
+    show(null); $('game').focus(); runner.start(fromCheckpoint, test);
+  }
 
   function renderDifficulty() {
     const cur = Options.difficulty();
@@ -36,12 +42,12 @@
       const b = document.createElement('button');
       b.textContent = 'Stage ' + st.id + ': ' + st.name + (st.ready ? '' : ' (not built yet)');
       b.disabled = !st.ready;
-      b.onclick = () => play(false, true);
+      b.onclick = () => play(st.id, false, true);
       row.appendChild(b);
       if (st.ready && st.hasCheckpoint) {
         const c = document.createElement('button');
         c.textContent = 'From checkpoint';
-        c.onclick = () => play(true, true);
+        c.onclick = () => play(st.id, true, true);
         row.appendChild(c);
       }
       list.appendChild(row);
@@ -60,11 +66,15 @@
     Save.write(save);
   };
   Raft.hooks.onExit = toMenu;
+  Stage1.hooks.onCheckpoint = () => {
+    save = Object.assign(save || Save.blank(), { chapter: 1, stage: 1, checkpoint: 1 }); Save.write(save);
+  };
+  Stage1.hooks.onExit = toMenu;
 
-  $('continue').onclick = () => play(!!(save && save.checkpoint));
+  $('continue').onclick = () => play(save && RUNNERS[save.stage] ? save.stage : Stages.firstPlayable().id, !!(save && save.checkpoint));
   $('newgame').onclick = () => {
     if (save && !confirm('Start over? Your saved game will be replaced.')) return;
-    save = Save.blank(); Save.write(save); play(false, false);
+    save = Save.blank(); Save.write(save); play(Stages.firstPlayable().id, false, false);
   };
   $('controlsBtn').onclick = () => show('controls');
   $('creditsBtn').onclick = () => show('credits');
@@ -107,5 +117,4 @@
   $('noteOk').onclick = toMenu;
 
   toMenu();
-  window.__game = { toMenu, play };
 })();
