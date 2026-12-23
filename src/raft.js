@@ -6,7 +6,7 @@ const CENTER_X = 160, CENTER_Y = 135;
 const RAFT_MAX = 10;
 const HOLES = [[128, 126], [168, 142], [192, 124], [146, 146], [206, 140]];
 
-const dadP = { x: 138, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: dad, label: 'ARROWS', keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], actName: 'SHIFT or /' };
+const dadP = { x: 138, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: dad, label: 'ARROWS', keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], actName: 'R-SHIFT or /' };
 const sonP = { x: 182, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: son, label: 'WASD', keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], actName: 'E' };
 const players = [dadP, sonP];
 
@@ -241,22 +241,35 @@ function drawSwipes() {
   }
 }
 
-// Key hints above each player; the swipe key lights up when a fish is close
+// Key hints above each player. They always show how to move and attack,
+// and the attack line lights up and pulses when a fish is close.
 function drawLabels() {
   scene.font = '8px monospace';
-  scene.textAlign = 'center';
+  scene.textAlign = 'left';
+  const close = Math.abs(dadP.x - sonP.x) < 44;
   for (const p of players) {
     const near = fish.some(fsh => fsh.wait <= 0 && !fsh.knocked && Math.abs(fsh.x - p.x) < 40 && Math.abs(fsh.y - p.y) < 18);
-    scene.fillStyle = 'rgba(0,0,0,0.55)';
-    scene.fillRect(p.x - 32, p.y - 42, 64, near ? 16 : 10);
+    const l1 = 'MOVE: ' + p.label, l2 = 'ATTACK: ' + p.actName;
+    const w = Math.max(l1.length, l2.length) * 4.8 + 8;
+    const isDad = p === dadP;
+    // Dad's hint sits to the left of his head and the son's to the right, so they don't cover each other.
+    let x = isDad ? p.x + 14 - w : p.x - 14;
+    x = Math.round(Math.min(W - w - 2, Math.max(2, x)));
+    // If they stand close together, lift Dad's hint above the son's.
+    const y = Math.round(p.y - (isDad ? 54 : 46) - (isDad && close ? 20 : 0));
+    scene.fillStyle = 'rgba(0,0,0,0.65)';
+    scene.fillRect(x, y, w, 20);
     scene.fillStyle = '#fffbe0';
-    scene.fillText('MOVE: ' + p.label, p.x, p.y - 35);
-    if (near) {
-      scene.fillStyle = '#ffe36e';
-      scene.fillText('SWIPE: ' + p.actName, p.x, p.y - 27);
-    }
+    scene.fillText(l1, x + 4, y + 8);
+    const pulse = near && Math.floor(f / 6) % 2 === 0;
+    scene.fillStyle = near ? (pulse ? '#ffffff' : '#ffe36e') : '#ffd34d';
+    scene.fillText(l2, x + 4, y + 17);
+    if (near) { scene.strokeStyle = '#ffe36e'; scene.strokeRect(x + 0.5, y + 0.5, w - 1, 19); }
+    // little pointer toward the head
+    const tx = Math.round(Math.min(x + w - 4, Math.max(x + 4, p.x)));
+    scene.fillStyle = 'rgba(0,0,0,0.65)';
+    scene.fillRect(tx - 2, y + 20, 5, 1); scene.fillRect(tx - 1, y + 21, 3, 1); scene.fillRect(tx, y + 22, 1, 1);
   }
-  scene.textAlign = 'left';
 }
 
 function drawHUD() {
@@ -279,12 +292,12 @@ function drawHUD() {
   scene.fillStyle = '#fffbe0'; scene.fillRect(7 + Math.round(82 * CHECKPOINT_AT / FINISH_AT), 29, 1, 6);
   const incoming = fish.find(fsh => fsh.wait > 0);
   let banner = '';
-  if (incoming) banner = 'FISH COMING from the ' + (incoming.side < 0 ? 'LEFT' : 'RIGHT') + '! Get ready to swipe';
+  if (incoming) banner = 'FISH COMING from the ' + (incoming.side < 0 ? 'LEFT' : 'RIGHT') + '! Get ready to attack';
   else if (isRapids()) banner = 'RAPIDS! Fish are faster now';
   if (banner2T > 0) banner = banner2;
   if (banner) {
     scene.fillStyle = 'rgba(0,0,0,0.55)';
-    scene.fillRect(40, 150, 240, 14);
+    scene.fillRect(14, 150, 292, 14);
     scene.fillStyle = '#ffe36e';
     scene.textAlign = 'center';
     scene.fillText(banner, W / 2, 160);
@@ -300,10 +313,10 @@ function drawIntro() {
   scene.font = '12px monospace';
   scene.fillText('RAFT RUN', W / 2, 40);
   scene.font = '9px monospace';
-  scene.fillText('Dad: arrows to move, SHIFT or / to swipe', W / 2, 62);
-  scene.fillText('Son: WASD to move, E to swipe', W / 2, 76);
+  scene.fillText('Dad: arrows to move, Right Shift or / to attack', W / 2, 62);
+  scene.fillText('Son: WASD to move, E to attack', W / 2, 76);
   scene.fillText('Red arrows = a fish is coming that side', W / 2, 96);
-  scene.fillText('Swipe fish away before they hit the raft', W / 2, 110);
+  scene.fillText('Attack fish before they hit the raft', W / 2, 110);
   scene.fillStyle = '#ffe36e';
   scene.fillText('Press E or SHIFT to start', W / 2, 130);
   scene.fillText('Esc or P pauses', W / 2, 146);

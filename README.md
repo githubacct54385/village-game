@@ -15,9 +15,9 @@ This is a **first draft of Chapter One**. The playable part is the Raft Run (sta
 | | Dad | Son |
 |---|---|---|
 | Move | Arrow keys | W A S D |
-| Swipe | Right Shift or `/` | E |
+| Attack | Right Shift or `/` | E |
 
-Esc or P pauses. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Swipe it away before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
+Esc or P pauses. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 
 ## Saving
 
