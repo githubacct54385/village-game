@@ -18,7 +18,7 @@ test('every stage with story content is in the stage list and marked ready', () 
 test('rooms are 20 by 11 and use only known tiles', () => {
   for (const { r } of rooms) {
     assert.equal(r.grid.length, ROWS, r.id);
-    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,b]+$/, r.id); }
+    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,bC]+$/, r.id); }
   }
 });
 
@@ -41,10 +41,31 @@ test('things are placed inside the room and not inside walls', () => {
     const cells = [];
     if (e.col !== undefined && e.row !== undefined) cells.push([e.col, e.row]);
     if (e.t === 'gate' || e.t === 'tug') for (const row of e.rows) cells.push([e.col, row]);
+    if (e.t === 'slime') cells.push(e.a, e.b);
+    if (e.t === 'post') cells.push(e.land);
     for (const [c, row] of cells) {
       assert.ok(c >= 0 && c < COLS && row >= 0 && row < ROWS, r.id + ' ' + e.t);
-      if (e.t !== 'crate') assert.ok(!'TW#'.includes(r.grid[row][c]), r.id + ' ' + e.t + ' at ' + c + ',' + row + ' is on ' + r.grid[row][c]);
+      if (e.t !== 'crate') assert.ok(!'TWC#'.includes(r.grid[row][c]), r.id + ' ' + e.t + ' at ' + c + ',' + row + ' is on ' + r.grid[row][c]);
     }
+  }
+});
+
+test('slime routes are straight lines over open ground', () => {
+  for (const { r } of rooms) for (const e of r.ents.filter(x => x.t === 'slime')) {
+    assert.ok(e.a[0] === e.b[0] || e.a[1] === e.b[1], r.id + ' ' + e.id + ' goes along one row or column');
+    const [c0, c1] = [Math.min(e.a[0], e.b[0]), Math.max(e.a[0], e.b[0])], [r0, r1] = [Math.min(e.a[1], e.b[1]), Math.max(e.a[1], e.b[1])];
+    for (let c = c0; c <= c1; c++) for (let row = r0; row <= r1; row++) assert.ok(!'TWC#g'.includes(r.grid[row][c]), r.id + ' ' + e.id + ' crosses ' + c + ',' + row);
+    assert.ok((e.speed || 0.3) <= 0.45, 'slimes stay slow enough to see coming');
+  }
+});
+
+test('grappling posts land on open ground and start on open ground', () => {
+  for (const { r } of rooms) for (const e of r.ents.filter(x => x.t === 'post')) {
+    const [lc, lr] = e.land;
+    assert.ok(!'TWC#g'.includes(r.grid[lr][lc]), r.id + ' landing spot');
+    const [c0, r0, c1, r1] = e.from;
+    assert.ok(c1 >= c0 && r1 >= r0);
+    for (let c = c0; c <= c1; c++) for (let row = r0; row <= r1; row++) assert.ok(!'TWC#g'.includes(r.grid[row][c]), r.id + ' hook spot ' + c + ',' + row);
   }
 });
 
@@ -54,6 +75,12 @@ test('ids used by gates, plates and levers match up', () => {
     const gates = r.ents.filter(e => e.t === 'gate').map(e => e.id);
     for (const g of r.ents.filter(e => e.t === 'gate')) for (const p of g.by) assert.ok(plates.includes(p), r.id + ' gate ' + g.id + ' needs plate ' + p);
     for (const l of r.ents.filter(e => e.t === 'lever')) assert.ok(gates.includes(l.gate), r.id + ' lever ' + l.id);
+    for (const m of r.ents.filter(e => e.t === 'mural')) {
+      assert.ok(gates.includes(m.gate), r.id + ' mural gate');
+      const colours = r.ents.filter(e => e.t === 'rune').map(e => e.color);
+      assert.deepEqual([...colours].sort(), [...m.order].sort(), r.id + ' every colour in the picture has one rune');
+    }
+    for (const sec of r.ents.filter(e => e.t === 'secret')) assert.ok(r.ents.some(e => e.hidden === sec.id), r.id + ' secret ' + sec.id + ' reveals something');
     assert.equal(new Set(r.ents.filter(e => e.id).map(e => e.id)).size, r.ents.filter(e => e.id).length, r.id + ' duplicate ids');
   }
 });
@@ -78,12 +105,23 @@ function reach(r, who) {
   };
   const [sc, sr] = tileOf(...(who === 'dad' ? r.start.dad : r.start.son).map((v, i) => (i ? v - 3 : v)));
   const seen = new Set([sc + ',' + sr]), q = [[sc, sr]];
-  while (q.length) {
-    const [c, row] = q.pop();
-    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const n = [c + dc, row + dr], k = n.join(',');
-      if (!seen.has(k) && open(...n)) { seen.add(k); q.push(n); }
+  const posts = r.ents.filter(e => e.t === 'post');
+  for (;;) {
+    while (q.length) {
+      const [c, row] = q.pop();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = [c + dc, row + dr], k = n.join(',');
+        if (!seen.has(k) && open(...n)) { seen.add(k); q.push(n); }
+      }
     }
+    let grew = false;                                // the grappling hook jumps from a hook spot to the landing spot
+    for (const po of posts) {
+      const [c0, r0, c1, r1] = po.from, k = po.land.join(',');
+      let can = false;
+      for (let c = c0; c <= c1; c++) for (let row = r0; row <= r1; row++) if (seen.has(c + ',' + row)) can = true;
+      if (can && !seen.has(k)) { seen.add(k); q.push(po.land.slice()); grew = true; }
+    }
+    if (!grew) break;
   }
   return seen;
 }
@@ -125,7 +163,7 @@ test('dialogue lines fit the screen box', () => {
 
 test('goal banners fit across the screen (320 pixels is about 60 characters)', () => {
   const combos = [{}, { quest: true }, { bridge: true }, { bridge2: true }, { quest3: true }, { quest3: true, flour: true }, { lantern: true }, { gate8: true }];
-  for (const { r } of rooms) for (const flags of combos) for (const open of [{}, { g1: true, g2: true, gh: true }]) {
+  for (const { r } of rooms) for (const flags of combos) for (const open of [{}, { g1: true, g2: true, gh: true, gx: true, gk: true }]) {
     for (const carry of [false, true]) {
       const g = r.goal({ flags, gateOpen: open, planks: 2, carry });
       assert.ok(g.length <= 56, r.id + ': ' + g);

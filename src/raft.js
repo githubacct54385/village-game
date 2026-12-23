@@ -34,7 +34,9 @@ function reset(fromCheckpoint) {
 
 function swipe(p) {
   if (p.cool > 0 || state !== 'play') return;
-  p.cool = 22; p.swipe = 10;
+  p.cool = 22; p.swipe = 12; p.swFx = p.x < CENTER_X ? 1 : -1;
+  let nearest = 1e9;
+  for (const fsh of fish) if (!fsh.knocked && fsh.wait <= 0 && Math.abs(fsh.x - p.x) < nearest) { nearest = Math.abs(fsh.x - p.x); p.swFx = fsh.x >= p.x ? 1 : -1; }
   for (const fsh of fish) {
     if (fsh.knocked || fsh.wait > 0) continue;
     const dx = fsh.x - p.x, dy = fsh.y - p.y;
@@ -240,12 +242,7 @@ function drawSplash() {
 
 function drawSwipes() {
   for (const p of players) {
-    if (p.swipe > 0) {
-      scene.fillStyle = '#fffbe0';
-      for (let a = 0; a < 6.28; a += 0.45) {
-        scene.fillRect(Math.round(p.x + Math.cos(a) * REACH_X * 0.75), Math.round(p.y - 10 + Math.sin(a) * REACH_Y * 0.75), 1, 1);
-      }
-    }
+    if (p.swipe > 0) swingArt(scene, Math.round(p.x), Math.round(p.y - 9), p.swFx || 1, 0.1, 1 - p.swipe / 12, p === dadP ? 'dad' : 'son');
   }
 }
 

@@ -14,8 +14,8 @@ A storm washed out the village bridges. Each stage gives a clear objective that 
 | 2. Net Fishing | Scoop up floating crates and fish for the bridge planks | Net use, first fish fights | |
 | 3. The Baker's Flour | Cross the river to fetch the Baker's flour | Shovel | The baker says "Wasn't there a dirt mound by the old bridge?" |
 | 4. Digging | Return to stage 1's mound and dig it up | A key part for the hidden tunnel, first collectibles | |
-| 5. The Cave | Light your way through the cave | Tools used together | |
-| 6. The Hidden Tunnel | Find the tunnel that leads to the river | A raft | |
+| 5. The Cave | Light your way through the cave, find the chest, then cross the chasm with the grappling hook | Grappling hook | The hook can also reach places in old rooms later |
+| 6. The Hidden Tunnel | Find the tunnel that leads to the river, then solve the colour rune hall | A raft | |
 | 7. Raft Run | Ride the raft down the river past the mean fish (built) | | |
 | 8. The Village Gate | Open the village gate and finish the chapter | Chapter finished, Chapter Select opens | |
 
@@ -52,8 +52,9 @@ Options has Easy, Normal and Hard, with Easy as the default. Every level keeps a
 - Dad and the son each have a signature ability.
 - The default difficulty is Easy, and the hard setting uses the original prototype's numbers.
 - The game's name is Together Tales.
+- The grappling hook moved into Chapter One. Chapter One also gained slimes (Dad's sword pops them, the son's bonk puts them to sleep), hidden switches found by swiping at glinting stones, and a colour rune puzzle.
 
 ## Open questions
 - Village name, and the son's name for the credits (picked by the son, later).
-- Does the grappling hook appear in Chapter One or wait for Chapter Two?
+- Decided (after Alexander's playtest): the grappling hook is in Chapter One, found in stage 5, and used to cross chasms and climb to ledges. Do later chapters use it to climb walls and cliffs too?
 - Should the goat be in Chapter One?
