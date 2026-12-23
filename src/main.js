@@ -1,7 +1,7 @@
-// Menu and screens. The game itself is in raft.js.
+// Menu and screens. The game itself is in adventure.js (stages 1 to 6 and 8) and raft.js (stage 7).
 (() => {
   const $ = id => document.getElementById(id);
-  const screens = ['menu', 'options', 'testmenu', 'controls', 'credits', 'import', 'note'];
+  const screens = ['menu', 'options', 'testmenu', 'select', 'collectibles', 'controls', 'credits', 'import', 'note'];
   // Add ?test to the address to see the test menu. Test runs never touch the saved game.
   const TEST = new URLSearchParams(location.search).has('test');
   let save = Save.load();
@@ -17,16 +17,57 @@
   function toMenu() {
     stopAll();
     $('continue').disabled = !save;
+    $('selectBtn').hidden = !chapterDone();
     show('menu');
     $('continue').disabled ? $('newgame').focus() : $('continue').focus();
   }
-  const RUNNERS = { 1: Stage1, 7: Raft };
-  function stopAll() { Object.values(RUNNERS).forEach(r => r.stop()); }
-  function play(stageId, fromCheckpoint, test) {
-    const runner = RUNNERS[stageId];
-    if (!runner) { note('That stage is not built yet.'); return; }
-    show(null); $('game').focus(); runner.start(fromCheckpoint, test);
+  const stopAll = () => { Adventure.stop(); Raft.stop(); };
+  const chapterDone = () => !!(save && save.stage === 8 && save.checkpoint === 1);
+  // replay = playing a stage again from Chapter Select: finishing it goes back there, and progress is not rewound.
+  let replay = false;
+  function inventory(stageId, test) {
+    if (test) { const g = Stages.byId(stageId).grants; return { tools: g.tools, helped: g.helped, collectibles: [] }; }
+    return { tools: save.tools, helped: save.helped, collectibles: save.collectibles };
   }
+  function play(stageId, fromCheckpoint, test, isReplay) {
+    if (!Stages.byId(stageId) || !Stages.byId(stageId).ready) { note('That stage is not built yet.'); return; }
+    if (!test && !save) { save = Save.blank(); Save.write(save); }
+    replay = !!isReplay;
+    show(null); $('game').focus();
+    if (stageId === 7) Raft.start(fromCheckpoint, test);
+    else Adventure.start(stageId, fromCheckpoint, test, inventory(stageId, test));
+  }
+  // Where the story goes after a stage: the next one, or back to Chapter Select when replaying.
+  function afterStage(stageId) {
+    if (replay) { buildSelect(); show('select'); return; }
+    play(save.stage, false, false);
+  }
+  function update(fn) { save = fn(save || Save.blank()); Save.write(save); }
+
+  function buildSelect() {
+    const list = $('selectList'); list.textContent = '';
+    for (const st of Stages.LIST) {
+      const b = document.createElement('button');
+      b.textContent = 'Stage ' + st.id + ': ' + st.name;
+      b.onclick = () => play(st.id, false, false, true);
+      list.appendChild(b);
+    }
+  }
+  $('selectBtn').onclick = () => { buildSelect(); show('select'); };
+
+  function buildCollectibles() {
+    const list = $('collectList'); list.textContent = '';
+    const have = (save && save.collectibles) || [];
+    for (const id of Save.COLLECTIBLES) {
+      const row = document.createElement('div'); row.className = 'collect' + (have.includes(id) ? '' : ' missing');
+      const name = document.createElement('strong'), text = document.createElement('span');
+      const info = Chapter1.COLLECTIBLES[id];
+      name.textContent = have.includes(id) ? info.name : '???';
+      text.textContent = have.includes(id) ? info.text : 'Not found yet. Keep digging and exploring!';
+      row.appendChild(name); row.appendChild(text); list.appendChild(row);
+    }
+  }
+  $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };
 
   function renderDifficulty() {
     const cur = Options.difficulty();
@@ -60,18 +101,32 @@
     $('stage').appendChild(flag);
   }
 
-  Raft.hooks.onCheckpoint = () => { save = Object.assign(save || Save.blank(), { checkpoint: 1 }); Save.write(save); };
+  // Saving: the game saves at checkpoints, when you find something, and when a stage is finished.
+  Raft.hooks.onCheckpoint = () => { if (!replay) update(v => Object.assign(v, { stage: 7, checkpoint: 1 })); };
   Raft.hooks.onWin = score => {
-    save = Object.assign(save || Save.blank(), { stage: 8, checkpoint: 0, best: Math.min(9999, Math.max(score, (save && save.best) || 0)) });
-    Save.write(save);
+    update(v => {
+      const best = Math.min(9999, Math.max(score, v.best));
+      return chapterDone() ? Object.assign(v, { best }) : Object.assign(v, { stage: 8, checkpoint: 0, best });
+    });
   };
   Raft.hooks.onExit = toMenu;
-  Stage1.hooks.onCheckpoint = () => {
-    save = Object.assign(save || Save.blank(), { chapter: 1, stage: 1, checkpoint: 1 }); Save.write(save);
-  };
-  Stage1.hooks.onExit = toMenu;
+  Raft.hooks.onComplete = () => afterStage(7);
 
-  $('continue').onclick = () => play(save && RUNNERS[save.stage] ? save.stage : Stages.firstPlayable().id, !!(save && save.checkpoint));
+  Adventure.hooks.onCheckpoint = id => { if (!replay) update(v => Object.assign(v, { stage: id, checkpoint: 1 })); };
+  Adventure.hooks.onCollect = id => update(v => { if (!v.collectibles.includes(id)) v.collectibles.push(id); return v; });
+  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : v.helped; if (!l.includes(id)) l.push(id); return v; });
+  Adventure.hooks.onComplete = id => {
+    if (!replay && !chapterDone()) update(v => Object.assign(v, { stage: id + 1, checkpoint: 0 }));
+    afterStage(id);
+  };
+  Adventure.hooks.onFinish = () => { update(v => Object.assign(v, { stage: 8, checkpoint: 1 })); toMenu(); };
+  Adventure.hooks.onExit = () => { if (replay) { buildSelect(); show('select'); } else toMenu(); };
+
+  $('continue').onclick = () => {
+    if (chapterDone()) { buildSelect(); show('select'); return; }
+    const st = Stages.byId(save && save.stage) && Stages.byId(save.stage).ready ? save.stage : Stages.firstPlayable().id;
+    play(st, !!(save && save.checkpoint), false);
+  };
   $('newgame').onclick = () => {
     if (save && !confirm('Start over? Your saved game will be replaced.')) return;
     save = Save.blank(); Save.write(save); play(Stages.firstPlayable().id, false, false);

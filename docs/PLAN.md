@@ -41,10 +41,10 @@ Options has Easy, Normal and Hard, with Easy as the default. Every level keeps a
 
 ## Build order (each step is a pull request)
 1. Stage list, `?test` menu and difficulty. (done)
-2. The walking world and stage 1: two-player movement, collision, hints, plate and gate, rock push, bridge, checkpoint.
-3. Shared inventory with the swap button, signature abilities, and stages 2 and 3.
-4. Stages 4 to 6, including backtracking to the stage 1 mound.
-5. Stage 8, the map, inventory page, collectibles page, Chapter Select and Credits.
+2. The walking world and stage 1: two-player movement, collision, hints, plate and gate, rock push, bridge, checkpoint. (done)
+3. Stages 2 and 3 and signature abilities. (done; the shared inventory with the swap button is not built, see `OPEN_QUESTIONS.md`)
+4. Stages 4 to 6. (done; backtracking to stage 1's own rooms is not built)
+5. Stage 8, Chapter Select, collectibles page and Credits. (done; map and inventory pages are not built)
 6. Playtest with the son; tune difficulty and hints.
 
 ## Changes since the spec

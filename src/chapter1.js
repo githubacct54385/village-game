@@ -1,0 +1,242 @@
+// Chapter One content: the rooms, characters and puzzles of stages 1 to 6 and 8
+// (stage 7, the raft run, lives in raft.js). This file is data only; adventure.js runs it.
+//
+// Tiles:  . grass   T tree (solid)   W water (solid)   g narrow gap (only the son fits)
+//         # cave wall (solid)   , cave floor
+// Things in a room ("ents") are placed by tile (col, row). See adventure.js for what each type does.
+const Chapter1 = (() => {
+  const TILE = 16, OY = 2, COLS = 20, ROWS = 11;
+  const px = c => c * TILE + 8, py = r => OY + r * TILE + 14;
+
+  // Build a grid: a filled room with a border, then a function that changes tiles.
+  function grid(fill, border, build) {
+    const g = Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, c) => (r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1 ? border : fill)));
+    const set = (c, r, ch) => { g[r][c] = ch; };
+    const rect = (c0, r0, c1, r1, ch) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) g[r][c] = ch; };
+    build({ set, rect });
+    return g.map(r => r.join(''));
+  }
+  const trees = (set, list) => list.forEach(([c, r]) => set(c, r, 'T'));
+  const at = (c, r) => ({ dad: [px(c), py(r)], son: [px(c), py(r + 1)] });
+  const start = (dc, dr, sc, sr) => ({ dad: [px(dc), py(dr)], son: [px(sc), py(sr)] });
+
+  // ---------------------------------------------------------------- Stage 1
+  const s1A = {
+    id: 'A', name: 'The Village Riverbank',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      trees(set, [[5, 1], [14, 1], [11, 3], [5, 7], [3, 9], [14, 9]]);
+      rect(19, 4, 19, 6, '.');
+    }),
+    start: start(2, 5, 3, 6),
+    ents: [
+      { t: 'npc', id: 'fm', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 9, row: 5, cart: true,
+        talk: s => s.flags.quest ? { lines: ['Go east to the old bridge, friends! Both of you, to the edge of the screen.'] } : {
+          lines: [
+            'Ahoy, neighbors! I am the Stinky Fishmonger, and these are the best fish in the whole village!',
+            'But the storm washed out the bridge, and my cart is stuck on this side of the river!',
+            'Could you two help me fix it? Head east to the old bridge and see what you can find.',
+          ], done: api => { api.flag('quest'); api.toast('New goal: go east to the old bridge!'); },
+        } },
+      { t: 'exit', zone: [18, 4, 19, 6], to: 'B', need: s => s.flags.quest, msg: 'Talk to the Fishmonger first!' },
+    ],
+    goal: s => s.flags.quest ? 'Goal: both walk to the right edge' : 'Goal: talk to the Stinky Fishmonger',
+    intro: 'Walk up to the Fishmonger and press your ACTION key.',
+  };
+  const s1B = {
+    id: 'B', name: 'The Old Bridge',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(11, 1, 11, 3, 'T'); rect(11, 7, 11, 9, 'T'); rect(16, 1, 19, 9, 'W');
+      trees(set, [[3, 2], [3, 8]]);
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'rock', col: 3, row: 5 },
+      { t: 'plate', id: 'p1', col: 7, row: 5 },
+      { t: 'gate', id: 'g1', col: 11, rows: [4, 5, 6], by: ['p1'] },
+      { t: 'exit', zone: [12, 4, 15, 6], to: 'C' },
+    ],
+    goal: s => s.gateOpen.g1 ? 'Goal: both go through the gate' : 'Goal: open the gate to the bridge',
+    intro: 'The gate is shut tight! Dad is strong: he can push that rock.',
+    hint: 'Hint: the plate opens the gate while something stands on it.',
+  };
+  const s1C = {
+    id: 'C', name: 'The Broken Bridge',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(8, 1, 11, 9, 'W'); set(2, 1, 'g'); set(1, 2, 'T'); set(2, 2, 'T');
+      trees(set, [[3, 7], [15, 7], [3, 9], [15, 9], [16, 2]]);
+    }),
+    start: start(2, 5, 2, 4),
+    ents: [
+      { t: 'pile', col: 4, row: 5 },
+      { t: 'build', tiles: [[8, 4], [9, 4], [10, 4], [11, 4], [8, 5], [9, 5], [10, 5], [11, 5], [8, 6], [9, 6], [10, 6], [11, 6]], at: [[6, 4], [6, 5], [6, 6], [7, 4], [7, 5], [7, 6]], need: 'carry', id: 'bridge' },
+      { t: 'pickup', id: 'sock', col: 1, row: 1 },
+      { t: 'npc', id: 'fm2', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 14, row: 5, cart: true, talk: s => s.flags.bridge ? {
+        lines: [
+          'You fixed the bridge! My cart can cross at last!',
+          'Thank you, thank you! Here, take my fishing net. It scoops up all sorts of things.',
+          'Be careful, though. I hear the river has some very grumpy fish.',
+        ], done: api => { api.grant('net'); api.helped('fishmonger'); api.complete(); },
+      } : { lines: ['Hurry, hurry! There must be planks around somewhere!'] } },
+    ],
+    goal: s => s.flags.bridge ? 'Goal: cross the bridge and talk to the Fishmonger' : (s.carry ? 'Goal: carry the planks to the river bank' : 'Goal: fix the bridge. Find the planks!'),
+    intro: "The bridge is gone! There's a pile of planks on this side.",
+  };
+
+  // ---------------------------------------------------------------- Stage 2
+  const s2D = {
+    id: 'D', name: 'The Plank River',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(7, 1, 9, 9, 'W'); trees(set, [[3, 2], [4, 8], [14, 2], [15, 8], [13, 5]]);
+      rect(19, 4, 19, 6, '.');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'crate', col: 8, a: 1, b: 9, speed: 0.022, phase: 0.0 },
+      { t: 'crate', col: 8, a: 1, b: 9, speed: 0.018, phase: 0.45, hat: true },
+      { t: 'crate', col: 8, a: 1, b: 9, speed: 0.026, phase: 0.75 },
+      { t: 'build', tiles: [[7, 4], [8, 4], [9, 4], [7, 5], [8, 5], [9, 5], [7, 6], [8, 6], [9, 6]], at: [[5, 4], [5, 5], [5, 6], [6, 4], [6, 5], [6, 6]], need: 'planks:3', id: 'bridge2' },
+      { t: 'exit', zone: [18, 4, 19, 6], to: 'done', need: s => s.flags.bridge2, msg: 'Fix the bridge first!' },
+    ],
+    goal: s => s.flags.bridge2 ? 'Goal: both cross to the right edge' : 'Goal: scoop up 3 planks (' + (s.planks || 0) + ' of 3)',
+    intro: 'Crates are floating by! Stand at the water and press ACTION to scoop one with the net.',
+  };
+
+  // ---------------------------------------------------------------- Stage 3
+  const s3E = {
+    id: 'E', name: "The Baker's Storehouse",
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(10, 1, 10, 9, 'T'); rect(10, 4, 10, 6, '.');
+      set(17, 1, 'g'); set(18, 1, '.'); set(18, 2, 'T'); set(17, 2, '.');
+      trees(set, [[3, 3], [3, 8], [6, 9], [13, 8], [15, 3]]);
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'npc', id: 'baker', kind: 'baker', name: 'Baker', col: 5, row: 5, talk: s => {
+        if (s.flags.flour) {
+          const l = ['My flour! You two are wonderful.', 'Take this shovel, it is perfect for digging.', "Wasn't there a dirt mound by the old bridge? I bet something is buried there!"];
+          if (s.inv.collectibles.includes('rolling-pin')) l.splice(1, 0, 'And you found my rolling pin! Hooray!');
+          return { lines: l, done: api => { api.grant('shovel'); api.helped('baker'); api.complete(); } };
+        }
+        if (s.flags.quest3) return { lines: ['The lever opens the storehouse door, but only for a few seconds! Flour is at the far end.'] };
+        return { lines: [
+          'Oh, thank goodness! I am the Baker. My flour is locked in the storehouse, and the storm broke the door.',
+          'The lever opens it, but only for a few seconds! Can you fetch my flour sack?',
+          'Little one, I lost my rolling pin in there too. Maybe you can squeeze into a tiny spot?',
+        ], done: api => { api.flag('quest3'); } };
+      } },
+      { t: 'lever', id: 'l1', col: 7, row: 2, gate: 'g2', secs: 6 },
+      { t: 'lever', id: 'l2', col: 13, row: 2, gate: 'g2', secs: 6 },
+      { t: 'gate', id: 'g2', col: 10, rows: [4, 5, 6], by: [] },
+      { t: 'pickup', id: 'flour', col: 17, row: 5, flag: 'flour', label: 'a sack of flour' },
+      { t: 'pickup', id: 'rolling-pin', col: 18, row: 1 },
+    ],
+    goal: s => s.flags.flour ? 'Goal: bring the flour back to the Baker' : (s.flags.quest3 ? 'Goal: open the door and get the flour' : 'Goal: talk to the Baker'),
+    intro: 'Talk to the Baker, then press ACTION by a lever to open the door.',
+  };
+
+  // ---------------------------------------------------------------- Stage 4
+  const s4F = {
+    id: 'F', name: 'The Old Bridge Meadow',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(16, 1, 19, 3, 'W'); rect(16, 7, 19, 9, 'W'); trees(set, [[3, 2], [3, 8], [7, 8], [12, 2], [12, 9], [10, 5]]);
+      rect(19, 4, 19, 6, '.');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'mound', id: 'm1', col: 5, row: 3, real: true },
+      { t: 'mound', id: 'm2', col: 5, row: 8, joke: 'Just a worm. Wiggle wiggle!' },
+      { t: 'mound', id: 'm3', col: 8, row: 6, joke: 'Only a rubber boot. Squelch.' },
+      { t: 'npc', id: 'fm3', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 14, row: 3, cart: false, talk: s => ({
+        lines: s.flags.lantern ? ['An old lantern! That might light up the dark cave past the water.'] : ['The storm buried all kinds of things! Try the shovel on the sparkly spots. The little one is the best digger.'],
+      }) },
+      { t: 'exit', zone: [18, 4, 19, 6], to: 'done', need: s => s.flags.lantern, msg: 'Dig up the sparkly spot first!' },
+    ],
+    goal: s => s.flags.lantern ? 'Goal: head to the cave (right edge)' : 'Goal: dig the sparkly mound (Son: ACTION)',
+    intro: 'Back at the old bridge meadow. Something sparkles in the dirt!',
+  };
+
+  // ---------------------------------------------------------------- Stage 5 (dark cave)
+  const s5G = {
+    id: 'G', name: 'The Dark Cave', dark: 40,
+    grid: grid(',', '#', ({ set, rect }) => {
+      rect(1, 3, 4, 3, '#'); set(2, 3, 'g');                   // the chamber only the son can reach
+      rect(5, 1, 5, 3, '#');
+      rect(9, 1, 9, 9, '#'); rect(9, 5, 9, 7, ',');
+      rect(17, 1, 17, 9, '#'); rect(17, 5, 17, 7, ',');
+      set(13, 2, '#'); set(13, 8, '#'); set(7, 8, '#');
+      rect(18, 4, 18, 8, ',');
+    }),
+    start: start(2, 6, 3, 6),
+    ents: [
+      { t: 'plate', id: 'p1', col: 2, row: 1, latch: true },
+      { t: 'pickup', id: 'potato-rock', col: 4, row: 1 },
+      { t: 'gate', id: 'g1', col: 9, rows: [5, 6, 7], by: ['p1'], latch: true },
+      { t: 'rock', col: 11, row: 6 },
+      { t: 'plate', id: 'p2', col: 15, row: 6, latch: true },
+      { t: 'gate', id: 'g2', col: 17, rows: [5, 6, 7], by: ['p2'], latch: true },
+      { t: 'exit', zone: [18, 5, 18, 7], to: 'done' },
+    ],
+    goal: s => !s.gateOpen.g1 ? 'Goal: Son squeezes through the gap to the plate' : (!s.gateOpen.g2 ? 'Goal: Dad pushes the rock onto the far plate' : 'Goal: both go through the second gate'),
+    intro: 'Your lantern lights the way. There is a tiny gap in the wall. Only the little one fits!',
+    hint: 'Hint: the son can squeeze through the narrow gap. Dad can push the rock.',
+  };
+
+  // ---------------------------------------------------------------- Stage 6 (hidden tunnel)
+  const s6H = {
+    id: 'H', name: 'The Hidden Tunnel', dark: 44,
+    grid: grid(',', '#', ({ set, rect }) => {
+      rect(10, 1, 10, 9, '#'); rect(10, 4, 10, 6, ',');
+      set(6, 4, '#'); set(6, 6, '#'); set(14, 3, '#'); set(14, 7, '#');
+    }),
+    start: start(7, 5, 7, 6),
+    ents: [
+      { t: 'plate', id: 'tp1', col: 3, row: 2, twin: true },
+      { t: 'plate', id: 'tp2', col: 3, row: 8, twin: true },
+      { t: 'gate', id: 'gh', col: 10, rows: [4, 5, 6], by: ['tp1', 'tp2'], mode: 'all', latch: true },
+      { t: 'exit', zone: [17, 4, 18, 6], to: 'done' },
+    ],
+    goal: s => s.gateOpen.gh ? 'Goal: both go through the hidden door' : 'Goal: stand on both plates at the same time',
+    intro: 'A wall with strange marks. Two plates, two heroes!',
+    hint: 'Hint: one of you on each plate, both at the same time.',
+  };
+
+  // ---------------------------------------------------------------- Stage 8
+  const s8I = {
+    id: 'I', name: 'The Village Gate',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(14, 1, 14, 9, 'T'); rect(14, 3, 14, 7, '.');
+      trees(set, [[3, 2], [3, 8], [8, 2], [8, 9], [17, 2], [17, 8]]);
+    }),
+    start: start(10, 5, 10, 6),
+    ents: [
+      { t: 'npc', id: 'fm4', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 5, row: 4, cart: false, talk: () => ({ lines: ['The whole village is cheering! Pull the great gate open together, friends!'] }) },
+      { t: 'npc', id: 'baker2', kind: 'baker', name: 'Baker', col: 6, row: 7, talk: () => ({ lines: ['Bread for everyone! Stand by the gate and both press ACTION at the same time!'] }) },
+      { t: 'tug', id: 'gate8', col: 14, rows: [3, 4, 5, 6, 7], at: [[12, 4], [12, 5], [12, 6], [13, 4], [13, 5], [13, 6]] },
+      { t: 'exit', zone: [15, 3, 18, 7], to: 'finish' },
+    ],
+    goal: s => s.flags.gate8 ? 'Goal: walk through the village gate' : 'Goal: pull the gate! Both press ACTION together',
+    intro: 'The village gate! It is big and heavy. You will need to pull it together.',
+  };
+
+  const stages = {
+    1: { name: "Fishmonger's Bridge", start: 'A', checkpoint: 'B', cpFlags: { quest: true }, rooms: { A: s1A, B: s1B, C: s1C } },
+    2: { name: 'Net Fishing', start: 'D', rooms: { D: s2D } },
+    3: { name: "The Baker's Flour", start: 'E', rooms: { E: s3E } },
+    4: { name: 'Digging', start: 'F', rooms: { F: s4F } },
+    5: { name: 'The Cave', start: 'G', rooms: { G: s5G } },
+    6: { name: 'The Hidden Tunnel', start: 'H', rooms: { H: s6H } },
+    8: { name: 'The Village Gate', start: 'I', rooms: { I: s8I } },
+  };
+
+  // What each collectible is, with its silly description (shown on the collectibles page).
+  const COLLECTIBLES = {
+    'sock': { name: 'A lonely sock', text: 'It has been lost since the storm. Its partner is probably a fish now.' },
+    'duck': { name: 'Rubber duck with a tiny crown', text: 'Its name is King Quackers the Third. It does not squeak. It rules.' },
+    'potato-rock': { name: 'A rock that looks like a potato', text: 'Is it a rock? Is it a potato? The cave will never tell.' },
+    'fishing-hat': { name: "The fishmonger's grandfather's hat", text: 'It smells like a thousand fish. Grandpa wore it with pride.' },
+    'rolling-pin': { name: "The baker's lost rolling pin", text: 'It has been missing for years. Several loaves are very relieved.' },
+  };
+
+  return { TILE, OY, COLS, ROWS, px, py, stages, COLLECTIBLES };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Chapter1;
