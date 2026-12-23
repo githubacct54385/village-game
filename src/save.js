@@ -68,3 +68,6 @@ const Save = (() => {
 
   return { blank, load, write, validate, parseFile, exportText, TOOLS, COLLECTIBLES };
 })();
+
+// Lets the tests load this file in Node. Browsers ignore it.
+if (typeof module !== 'undefined' && module.exports) module.exports = Save;

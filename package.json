@@ -1,0 +1,6 @@
+{
+  "name": "together-tales",
+  "private": true,
+  "description": "Together Tales: a two-player village game for a parent and a 6-year-old",
+  "scripts": { "test": "node --test" }
+}
