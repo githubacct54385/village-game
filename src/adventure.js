@@ -113,7 +113,16 @@ const Adventure = (() => {
     x2.fillStyle = cave ? '#3a3a4c' : '#7cba5a'; x2.fillRect(0, 0, 320, 180);
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
       const ch = g[ty][tx], x = tx * T, y = OY + ty * T;
-      if (ch === 'W') { x2.fillStyle = '#3a8fd0'; x2.fillRect(x, y, T, T); continue; }
+      if (ch === 'W') {
+        x2.fillStyle = '#3a8fd0'; x2.fillRect(x, y, T, T);
+        const land = (cx, cy) => cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS && g[cy][cx] !== 'W';
+        x2.fillStyle = '#d8f1ff';                                         // foam where the water meets the land
+        if (land(tx - 1, ty)) x2.fillRect(x, y, 2, T);
+        if (land(tx + 1, ty)) x2.fillRect(x + T - 2, y, 2, T);
+        if (land(tx, ty - 1)) x2.fillRect(x, y, T, 2);
+        if (land(tx, ty + 1)) x2.fillRect(x, y + T - 2, T, 2);
+        continue;
+      }
       if (ch === '#') { rect(x2, x, y, T, T, CAVEWALL); if (rnd() > 0.6) { x2.fillStyle = '#8a8aa0'; x2.fillRect(x + 3 + (rnd() * 8 | 0), y + 3, 3, 1); } continue; }
       if (ch === 'b') { rect(x2, x, y + 1, T, T - 2, WOOD); x2.fillStyle = OUT; x2.fillRect(x, y + 8, T, 1); continue; }
       if (cave) {
@@ -130,12 +139,21 @@ const Adventure = (() => {
         x2.fillStyle = cave ? '#8a8aa0' : '#4f9d3c'; x2.fillRect(x + 3, y + 2, 2, 12); x2.fillRect(x + 11, y + 2, 2, 12);
       }
     }
+    x2.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (g[ty][tx] === 'T') { x2.fillRect(tx * T + 1, OY + ty * T + 12, 15, 3); x2.fillRect(tx * T + 3, OY + ty * T + 15, 12, 1); }
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (g[ty][tx] === 'T') tree(x2, tx * T + 8, OY + ty * T + 15);
     return c;
   }
 
   // ---------------------------------------------------------------- state
   const scene = document.getElementById('game').getContext('2d');
+  const vignette = (() => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(160, 90, 80, 160, 90, 210);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,20,0.38)');
+    g.fillStyle = gr; g.fillRect(0, 0, 320, 180);
+    return c;
+  })();
   const darkLayer = document.createElement('canvas'); darkLayer.width = 320; darkLayer.height = 180;
   const dadP = { x: 0, y: 0, sprite: dad, name: 'Dad', who: 'dad', label: 'ARROWS', actName: 'R-SHIFT or /', big: true, keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], moving: 0 };
   const sonP = { x: 0, y: 0, sprite: son, name: 'Son', who: 'son', label: 'WASD', actName: 'E', big: false, keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], moving: 0 };
@@ -144,7 +162,7 @@ const Adventure = (() => {
 
   let running = false, paused = false, testRun = false, acc = 0, lastT = 0, f = 0;
   let KEYS = {}, stageId = 1, stage = null, room = null, rt = null, s = null, mode = 'play';
-  let talkNpc = null, talk = null, line = 0, toast = '', toastT = 0, sonTried = 0, roomT = 0, doneT = 0, fade = 0, particles = [], tugAt = { dad: -999, son: -999 }, lastExitMsg = 0;
+  let bugs = [], titleT = 0, titleText = ['', ''], talkNpc = null, talk = null, line = 0, toast = '', toastT = 0, sonTried = 0, roomT = 0, doneT = 0, fade = 0, particles = [], tugAt = { dad: -999, son: -999 }, lastExitMsg = 0;
 
   const say = (text, frames) => { toast = text; toastT = frames || 200; };
   const ents = type => room.ents.filter(e => e.t === type);
@@ -181,6 +199,7 @@ const Adventure = (() => {
     s.gateOpen = {}; s.carry = false; s.planks = s.planks || 0;
     dadP.x = r.start.dad[0]; dadP.y = r.start.dad[1]; sonP.x = r.start.son[0]; sonP.y = r.start.son[1];
     rt.bg = drawBg(r, rt.grid);
+    bugs = Array.from({ length: r.dark ? 7 : 4 }, (_, i) => ({ x: 40 + ((i * 97 + r.id.charCodeAt(0) * 13) % 240), y: 30 + ((i * 53) % 110), a: i * 1.7, c: r.dark ? '#d6ff7a' : ['#ff9ab0', '#ffe36e', '#ffffff', '#c6a8ff'][i % 4] }));
     if (r.intro && !silent) say(r.intro, 320);
   }
 
@@ -371,6 +390,8 @@ const Adventure = (() => {
     f++; roomT++;
     if (toastT > 0) toastT--;
     if (fade > 0) fade--;
+    if (titleT > 0) titleT--;
+    for (const b of bugs) { b.a += (Math.random() - 0.5) * 0.5; b.x += Math.cos(b.a) * 0.35; b.y += Math.sin(b.a) * 0.25; if (b.x < 20 || b.x > 300) b.a += 3; if (b.y < 20 || b.y > 160) b.a += 3; }
     for (const q of particles) { q.x += q.vx; q.y += q.vy; q.vy += 0.04; q.t--; }
     particles = particles.filter(q => q.t > 0);
     if (mode === 'complete' || mode === 'finish') doneT++;
@@ -488,6 +509,10 @@ const Adventure = (() => {
       moundArt(scene, m.col * T, OY + m.row * T, rt.dug[m.id]);
       if (!rt.dug[m.id] && hasTool('shovel')) sparkle(scene, m.col * T + 8 + Math.round(Math.sin(f / 10) * 2), OY + m.row * T + 5, f + m.col * 3);
     }
+    for (const b of ents('build')) if (!s.flags[b.id] && (b.need === 'carry' ? s.carry : (s.planks || 0) >= +b.need.split(':')[1])) {
+      const [c, r2] = b.at[Math.floor(b.at.length / 2)], mx = tileCx(c), my = OY + r2 * T - 4 + Math.round(Math.sin(f / 8) * 2);
+      scene.fillStyle = '#ffe36e'; scene.fillRect(mx - 3, my - 4, 7, 2); scene.fillRect(mx - 2, my - 2, 5, 2); scene.fillRect(mx - 1, my, 3, 2); scene.fillRect(mx, my + 2, 1, 1);
+    }
     for (const pile of ents('pile')) if (!rt.pileTaken) { pileArt(scene, pile.col * T, OY + pile.row * T); sparkle(scene, pile.col * T + 8, OY + pile.row * T - 2, f); }
     for (const k of ents('pickup')) if (!rt.taken[k.id] && !(s.inv.collectibles.includes(k.id) && !k.flag)) {
       const cx = tileCx(k.col), cy = tileCy(k.row) + Math.round(Math.sin(f / 12) * 1.5);
@@ -514,7 +539,10 @@ const Adventure = (() => {
     } });
     items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     for (const q of particles) { scene.fillStyle = q.c; scene.globalAlpha = Math.min(1, q.t / 14); scene.fillRect(Math.round(q.x), Math.round(q.y), 2, 2); scene.globalAlpha = 1; }
+    if (!room.dark) for (const b of bugs) { const w = Math.floor(f / 6 + b.a) % 2; scene.fillStyle = b.c; scene.fillRect(Math.round(b.x) - 1, Math.round(b.y) - (w ? 1 : 0), 1, 2); scene.fillRect(Math.round(b.x) + 1, Math.round(b.y) - (w ? 1 : 0), 1, 2); scene.fillStyle = OUT; scene.fillRect(Math.round(b.x), Math.round(b.y), 1, 2); }
+    scene.drawImage(vignette, 0, 0);
     if (room.dark) drawDark();
+    if (room.dark) for (const b of bugs) { scene.globalAlpha = 0.5 + 0.5 * Math.sin(f / 14 + b.a * 3); scene.fillStyle = b.c; scene.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); scene.globalAlpha = 1; }
     drawHints();
 
     // objective banner and small reminders
@@ -563,6 +591,13 @@ const Adventure = (() => {
       scene.font = '12px monospace'; centered('PAUSED', 70);
       scene.font = '9px monospace'; centered('Esc or P to keep playing', 90); centered(room.goal(s), 112, '#ffe36e'); scene.font = '8px monospace';
     }
+    if (titleT > 0 && mode === 'play' && !paused) {
+      const a = Math.min(1, titleT / 30, (170 - titleT) / 20);
+      scene.globalAlpha = a; box(0, 56, 320, 40, 0.7);
+      scene.font = '8px monospace'; centered(titleText[0], 71, '#ffd34d');
+      scene.font = '13px monospace'; centered(titleText[1], 87, '#fffbe0');
+      scene.font = '8px monospace'; scene.globalAlpha = 1;
+    }
     if (fade > 0) { scene.fillStyle = 'rgba(0,0,0,' + (fade / 24).toFixed(2) + ')'; scene.fillRect(0, 0, 320, 180); }
   }
 
@@ -587,6 +622,7 @@ const Adventure = (() => {
       stageId = id; stage = Chapter1.stages[id]; testRun = !!test; KEYS = {}; paused = false; mode = 'play'; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
       s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, planks: 0, carry: false, completePending: false };
       enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
+      titleT = 170; titleText = ['STAGE ' + id, stage.name];
       running = true; acc = 0; lastT = performance.now();
       startLoop();
     },
