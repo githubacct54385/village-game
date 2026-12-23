@@ -12,6 +12,8 @@ const players = [dadP, sonP];
 
 let KEYS = {};
 let fish = [];
+const REACH_X = 42, REACH_Y = 26;   // how far a swipe reaches (was 28 by 18)
+const FISH_SPEED = 0.6, RAPIDS_SPEED = 0.9;   // pixels per step (was 0.9 and 1.3)
 const WARN_FRAMES = 130;      // about 2.2 seconds at 60 steps a second
 const CHECKPOINT_AT = 2400;   // halfway down the river
 const FINISH_AT = 4800;
@@ -31,7 +33,7 @@ function swipe(p) {
   for (const fsh of fish) {
     if (fsh.knocked || fsh.wait > 0) continue;
     const dx = fsh.x - p.x, dy = fsh.y - p.y;
-    if (Math.abs(dx) < 28 && Math.abs(dy) < 18) {
+    if (Math.abs(dx) < REACH_X && Math.abs(dy) < REACH_Y) {
       fsh.knocked = true;
       fsh.vx = (dx >= 0 ? 1 : -1) * 3;
       score++;
@@ -110,7 +112,7 @@ function update() {
       fsh.x += fsh.vx;
     } else {
       const toward = CENTER_X > fsh.x ? 1 : -1;
-      fsh.x += toward * (rapids ? 1.3 : 0.9);
+      fsh.x += toward * (rapids ? RAPIDS_SPEED : FISH_SPEED);
       fsh.y += Math.sin(f / 15 + fsh.phase) * 0.25;
       if (Math.abs(fsh.x - CENTER_X) < 50 && Math.abs(fsh.y - CENTER_Y) < 16) {
         raft = Math.max(0, raft - 1);
@@ -235,7 +237,7 @@ function drawSwipes() {
     if (p.swipe > 0) {
       scene.fillStyle = '#fffbe0';
       for (let a = 0; a < 6.28; a += 0.45) {
-        scene.fillRect(Math.round(p.x + Math.cos(a) * 18), Math.round(p.y - 10 + Math.sin(a) * 12), 1, 1);
+        scene.fillRect(Math.round(p.x + Math.cos(a) * REACH_X * 0.75), Math.round(p.y - 10 + Math.sin(a) * REACH_Y * 0.75), 1, 1);
       }
     }
   }
@@ -248,7 +250,7 @@ function drawLabels() {
   scene.textAlign = 'left';
   const close = Math.abs(dadP.x - sonP.x) < 44;
   for (const p of players) {
-    const near = fish.some(fsh => fsh.wait <= 0 && !fsh.knocked && Math.abs(fsh.x - p.x) < 40 && Math.abs(fsh.y - p.y) < 18);
+    const near = fish.some(fsh => fsh.wait <= 0 && !fsh.knocked && Math.abs(fsh.x - p.x) < REACH_X + 4 && Math.abs(fsh.y - p.y) < REACH_Y);
     const l1 = 'MOVE: ' + p.label, l2 = 'ATTACK: ' + p.actName;
     const w = Math.max(l1.length, l2.length) * 4.8 + 8;
     const isDad = p === dadP;
