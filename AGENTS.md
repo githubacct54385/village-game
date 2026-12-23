@@ -1,0 +1,26 @@
+# Instructions for AI agents
+
+Together Tales is a two-player browser game for a parent and their 6-year-old, played on one keyboard. Read `docs/SPEC.md` before changing gameplay. Keep the game friendly to a first-time gamer.
+
+## How we work
+- **Use pull requests.** Never push to `main`. Make a branch, open a pull request, and describe what changed and how you tested it.
+- Run `npm test` before opening or updating a pull request. Add or update tests when you change saving, export or import.
+- Keep pull requests small and focused on one change.
+
+## Tech rules
+- Plain HTML, CSS and JavaScript. No build step, no framework, no runtime dependencies. The game must work when `index.html` is opened directly and when served by GitHub Pages.
+- Game code is in `src/` as classic scripts (not modules) so it also works from `file://`. Art is drawn in code in `src/art.js`; keep sprite functions separate so art can be swapped later.
+- The game runs on a fixed 60 steps per second, independent of screen refresh rate. Do not tie speed to frames drawn.
+- Warnings give at least 2 seconds of notice before any threat. Every new mechanic gets a first-time on-screen hint.
+
+## Saves and security (required)
+- Saves live in the browser (`localStorage`) and can be exported and imported as JSON. See `src/save.js`.
+- Treat imported files as untrusted. Parse as JSON only. Never `eval`, `new Function`, or insert file contents with `innerHTML`. Accept only known fields, types, ranges and item names; keep the size cap, version tag and checksum.
+- Saves hold game progress only: no names, accounts or anything from the computer.
+- If you add a save field, update `src/save.js` validation, bump the version if old saves would break, and add tests in `test/`.
+
+## Controls
+Dad: arrow keys to move, Right Shift or `/` to swipe. Son: W A S D to move, E to swipe. Esc or P pauses. Keep the two sides of the keyboard separate and don't add shared keys.
+
+## Names
+The game's title is "Together Tales". The repository is named `village-game` and its URL stays that way.
