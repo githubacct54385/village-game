@@ -1,0 +1,604 @@
+// The adventure engine: walking around rooms with two players, talking to villagers, and the puzzles.
+// It runs the stages described in chapter1.js (stage 7, the raft run, is in raft.js).
+const Adventure = (() => {
+  const T = Chapter1.TILE, OY = Chapter1.OY, COLS = Chapter1.COLS, ROWS = Chapter1.ROWS;
+  const hooks = { onCheckpoint() {}, onCollect() {}, onGrant() {}, onComplete() {}, onFinish() {}, onExit() {} };
+
+  // ---------------------------------------------------------------- art (drawn in code, same style as the raft run)
+  const STRAW = ['#f2dc8a', '#d4b45a', '#8f7330', OUT];
+  const GREYB = ['#f0f0f0', '#c8c8c8', '#8a8a8a', OUT];
+  const COAT = ['#a0724a', '#7a5230', '#4e3219', OUT];
+  const APRON = ['#ffffff', '#e6e6e6', '#b0b0b0', OUT];
+  const SILVER = ['#cfe4f2', '#8fb4cc', '#56788f', OUT];
+  const LEAF2 = ['#7fcc86', '#3f8d4c', '#25612f', OUT];
+  const DRESS = ['#f4a6b8', '#d9708a', '#9a3d5a', OUT];
+  const CHEF = ['#ffffff', '#ececec', '#bdbdbd', OUT];
+  const GOLD = ['#fff2a0', '#f0c53c', '#a8801a', OUT];
+  const CAVEWALL = ['#6a6a80', '#4a4a5e', '#2c2c3a', OUT];
+
+  function fishmonger(ctx, x, y) {
+    shadow(ctx, x, y, 14);
+    rect(ctx, x - 4, y - 7, 3, 7, PANTS); rect(ctx, x + 1, y - 7, 3, 7, PANTS);
+    rect(ctx, x - 5, y - 2, 4, 2, BOOT); rect(ctx, x + 1, y - 2, 4, 2, BOOT);
+    rect(ctx, x - 6, y - 19, 12, 13, COAT);
+    rect(ctx, x - 4, y - 14, 8, 9, APRON);
+    rect(ctx, x - 8, y - 18, 2, 9, COAT); rect(ctx, x + 6, y - 18, 2, 9, COAT);
+    sphere(ctx, x, y - 21, 4.5, 4.5, SKIN);
+    sphere(ctx, x, y - 17, 4, 3, GREYB);
+    ctx.fillStyle = OUT; ctx.fillRect(x - 2, y - 22, 1, 1); ctx.fillRect(x + 2, y - 22, 1, 1);
+    rect(ctx, x - 8, y - 27, 16, 3, STRAW);
+    sphere(ctx, x, y - 28, 4.5, 3.5, STRAW);
+  }
+  function baker(ctx, x, y) {
+    shadow(ctx, x, y, 14);
+    rect(ctx, x - 4, y - 3, 3, 3, BOOT); rect(ctx, x + 1, y - 3, 3, 3, BOOT);
+    rect(ctx, x - 6, y - 17, 12, 14, DRESS);
+    rect(ctx, x - 4, y - 14, 8, 10, APRON);
+    rect(ctx, x - 8, y - 16, 2, 8, DRESS); rect(ctx, x + 6, y - 16, 2, 8, DRESS);
+    sphere(ctx, x, y - 20, 4.5, 4.5, SKIN);
+    sphere(ctx, x, y - 24, 4.5, 3, HAIR);
+    ctx.fillStyle = OUT; ctx.fillRect(x - 2, y - 20, 1, 1); ctx.fillRect(x + 2, y - 20, 1, 1);
+    ctx.fillStyle = '#d9708a'; ctx.fillRect(x - 1, y - 17, 2, 1);
+    rect(ctx, x - 5, y - 30, 10, 4, CHEF); sphere(ctx, x, y - 31, 5, 3, CHEF);        // tall white hat
+  }
+  function cart(ctx, x, y) {
+    shadow(ctx, x + 14, y, 30);
+    rect(ctx, x, y - 12, 28, 9, WOOD);
+    rect(ctx, x + 2, y - 15, 24, 4, WOOD_DARK);
+    for (let i = 0; i < 3; i++) sphere(ctx, x + 7 + i * 7, y - 16, 4, 2, SILVER);
+    sphere(ctx, x + 5, y - 3, 3, 3, ROPE); sphere(ctx, x + 23, y - 3, 3, 3, ROPE);
+  }
+  function tree(ctx, cx, by) {
+    rect(ctx, cx - 2, by - 8, 4, 8, WOOD_DARK);
+    sphere(ctx, cx, by - 12, 9, 8, LEAF2);
+    sphere(ctx, cx - 3, by - 17, 7, 6, LEAF1);
+    sphere(ctx, cx + 3, by - 20, 5, 4, LEAF1);
+  }
+  function plateArt(ctx, x, y, on, twin) {
+    ctx.fillStyle = OUT; ctx.fillRect(x + 2, y + 2, 12, 12);
+    ctx.fillStyle = on ? '#7cd77c' : (twin ? '#b9a8e0' : '#a8a8b0'); ctx.fillRect(x + 3, y + 3, 10, 9);
+    ctx.fillStyle = on ? '#bff5bf' : '#d4d7de'; ctx.fillRect(x + 3, y + 3, 10, 2);
+    ctx.fillStyle = on ? '#3f9d3f' : '#6b6b75'; ctx.fillRect(x + 3, y + 10, 10, 2);
+  }
+  function gateArt(ctx, x, y, h, open, stone) {
+    const pal = stone ? CAVEWALL : WOOD, dark = stone ? CAVEWALL : WOOD_DARK;
+    if (open) { rect(ctx, x + 1, y, 3, 8, dark); rect(ctx, x + 1, y + h - 8, 3, 8, dark); return; }
+    for (let i = 0; i < 3; i++) rect(ctx, x + 1 + i * 5, y, 4, h, i % 2 ? pal : dark);
+    ctx.fillStyle = ROPE[1]; ctx.fillRect(x, y + 6, T, 2); ctx.fillRect(x, y + h - 8, T, 2);
+  }
+  function leverArt(ctx, x, y, on) {
+    rect(ctx, x + 3, y + 8, 10, 5, ROCK);
+    ctx.fillStyle = OUT; ctx.fillRect(x + 7, on ? y + 2 : y + 3, 2, 7);
+    sphere(ctx, x + 8, on ? y + 3 : y + 2, 2.5, 2.5, on ? ['#9dffb0', '#3fd06a', '#1a7a38', OUT] : RED);
+  }
+  function moundArt(ctx, x, y, dug) {
+    const dirt = ['#c99a6a', '#9a6c42', '#5e3a1e', OUT];
+    if (dug) { ctx.fillStyle = OUT; ctx.fillRect(x + 3, y + 8, 10, 5); ctx.fillStyle = '#5e3a1e'; ctx.fillRect(x + 4, y + 9, 8, 3); return; }
+    sphere(ctx, x + 8, y + 10, 8, 5, dirt);
+  }
+  function crateArt(ctx, x, y) {
+    rect(ctx, x - 7, y - 6, 14, 12, WOOD);
+    ctx.fillStyle = OUT; ctx.fillRect(x - 6, y, 12, 1); ctx.fillRect(x, y - 5, 1, 10);
+  }
+  function pileArt(ctx, x, y) {
+    shadow(ctx, x + 8, y + 13, 20);
+    rect(ctx, x - 1, y + 7, 18, 5, WOOD_DARK); rect(ctx, x + 1, y + 3, 16, 5, WOOD); rect(ctx, x + 3, y - 1, 14, 5, WOOD_DARK);
+    ctx.fillStyle = ROPE[1]; ctx.fillRect(x + 8, y - 1, 2, 13);
+  }
+  function plankIcon(ctx, x, y) { rect(ctx, x - 7, y - 3, 14, 4, WOOD); rect(ctx, x - 6, y - 6, 12, 4, WOOD_DARK); }
+  function sparkle(ctx, x, y, t) {
+    const k = Math.floor(t / 8) % 4;
+    ctx.fillStyle = '#fffbe0';
+    ctx.fillRect(x, y - k, 1, 1 + k * 2); ctx.fillRect(x - k, y, 1 + k * 2, 1);
+    ctx.fillStyle = '#ffe36e'; ctx.fillRect(x, y, 1, 1);
+  }
+  function collectibleArt(ctx, id, x, y) {   // x, y = centre
+    switch (id) {
+      case 'sock': rect(ctx, x - 3, y - 6, 6, 8, ['#ffffff', '#e84a4a', '#9a1f24', OUT]); rect(ctx, x - 3, y + 1, 9, 4, ['#ff9a9a', '#e84a4a', '#9a1f24', OUT]); break;
+      case 'duck': sphere(ctx, x, y + 1, 5, 4, ['#fff08a', '#f4c430', '#a67c00', OUT]); sphere(ctx, x + 3, y - 4, 3, 3, ['#fff08a', '#f4c430', '#a67c00', OUT]); rect(ctx, x + 1, y - 9, 6, 3, GOLD); break;
+      case 'potato-rock': sphere(ctx, x, y, 6, 4, ['#d1b48a', '#a2845a', '#5a4630', OUT]); break;
+      case 'fishing-hat': rect(ctx, x - 7, y, 14, 3, STRAW); sphere(ctx, x, y - 1, 5, 4, STRAW); break;
+      case 'rolling-pin': rect(ctx, x - 7, y - 2, 14, 5, ['#e8c690', '#c19a5a', '#7a5a2e', OUT]); rect(ctx, x - 10, y - 1, 3, 3, WOOD_DARK); rect(ctx, x + 7, y - 1, 3, 3, WOOD_DARK); break;
+      case 'flour': rect(ctx, x - 6, y - 7, 12, 14, ['#ffffff', '#ececec', '#b0b0b0', OUT]); ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 7, 6, 2); break;
+      default: sphere(ctx, x, y, 4, 4, GOLD);
+    }
+  }
+
+  function drawBg(room, g) {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const x2 = c.getContext('2d');
+    let seed = room.id.charCodeAt(0) * 17;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const cave = !!room.dark || g[0][0] === '#';
+    x2.fillStyle = cave ? '#3a3a4c' : '#7cba5a'; x2.fillRect(0, 0, 320, 180);
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+      const ch = g[ty][tx], x = tx * T, y = OY + ty * T;
+      if (ch === 'W') { x2.fillStyle = '#3a8fd0'; x2.fillRect(x, y, T, T); continue; }
+      if (ch === '#') { rect(x2, x, y, T, T, CAVEWALL); if (rnd() > 0.6) { x2.fillStyle = '#8a8aa0'; x2.fillRect(x + 3 + (rnd() * 8 | 0), y + 3, 3, 1); } continue; }
+      if (ch === 'b') { rect(x2, x, y + 1, T, T - 2, WOOD); x2.fillStyle = OUT; x2.fillRect(x, y + 8, T, 1); continue; }
+      if (cave) {
+        if ((tx + ty) % 2) { x2.fillStyle = '#34344a'; x2.fillRect(x, y, T, T); }
+        for (let k = 0; k < 3; k++) { x2.fillStyle = rnd() > 0.5 ? '#2a2a3a' : '#4a4a62'; x2.fillRect(x + (rnd() * 14 | 0), y + (rnd() * 14 | 0), 2, 1); }
+      } else {
+        if ((tx + ty) % 2) { x2.fillStyle = '#74b254'; x2.fillRect(x, y, T, T); }
+        for (let k = 0; k < 3; k++) { x2.fillStyle = rnd() > 0.5 ? '#5f9f45' : '#8fcd6a'; x2.fillRect(x + (rnd() * 14 | 0), y + (rnd() * 14 | 0), 1, 2); }
+        if (rnd() > 0.85) { x2.fillStyle = rnd() > 0.5 ? '#ffe36e' : '#ff9ab0'; x2.fillRect(x + 4 + (rnd() * 8 | 0), y + 4 + (rnd() * 8 | 0), 2, 2); }
+      }
+      if (ch === 'g') {                                                  // a narrow gap only the son fits through
+        x2.fillStyle = OUT; x2.fillRect(x + 5, y + 1, 6, 14);
+        x2.fillStyle = cave ? '#14141c' : '#2a1d12'; x2.fillRect(x + 6, y + 2, 4, 12);
+        x2.fillStyle = cave ? '#8a8aa0' : '#4f9d3c'; x2.fillRect(x + 3, y + 2, 2, 12); x2.fillRect(x + 11, y + 2, 2, 12);
+      }
+    }
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (g[ty][tx] === 'T') tree(x2, tx * T + 8, OY + ty * T + 15);
+    return c;
+  }
+
+  // ---------------------------------------------------------------- state
+  const scene = document.getElementById('game').getContext('2d');
+  const darkLayer = document.createElement('canvas'); darkLayer.width = 320; darkLayer.height = 180;
+  const dadP = { x: 0, y: 0, sprite: dad, name: 'Dad', who: 'dad', label: 'ARROWS', actName: 'R-SHIFT or /', big: true, keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], moving: 0 };
+  const sonP = { x: 0, y: 0, sprite: son, name: 'Son', who: 'son', label: 'WASD', actName: 'E', big: false, keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], moving: 0 };
+  const players = [dadP, sonP];
+  const PREVENT = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash', 'Tab'];
+
+  let running = false, paused = false, testRun = false, acc = 0, lastT = 0, f = 0;
+  let KEYS = {}, stageId = 1, stage = null, room = null, rt = null, s = null, mode = 'play';
+  let talkNpc = null, talk = null, line = 0, toast = '', toastT = 0, sonTried = 0, roomT = 0, doneT = 0, fade = 0, particles = [], tugAt = { dad: -999, son: -999 }, lastExitMsg = 0;
+
+  const say = (text, frames) => { toast = text; toastT = frames || 200; };
+  const ents = type => room.ents.filter(e => e.t === type);
+  const tileCx = c => c * T + 8, tileCy = r => OY + r * T + 8;
+  const feet = p => ({ x: p.x - 4, y: p.y - 6, w: 8, h: 6 });
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const hasTool = t => s.inv.tools.includes(t);
+
+  const api = {
+    flag(k, v) { s.flags[k] = v === undefined ? true : v; },
+    toast: say,
+    grant(tool) {
+      if (!s.inv.tools.includes(tool)) { s.inv.tools.push(tool); if (!testRun) hooks.onGrant('tool', tool); }
+      s.gotTools.push(tool);
+    },
+    helped(who) { if (!s.inv.helped.includes(who)) { s.inv.helped.push(who); if (!testRun) hooks.onGrant('helped', who); } },
+    collect(id) {
+      if (s.inv.collectibles.includes(id)) return;
+      s.inv.collectibles.push(id); s.gotItems.push(id);
+      if (!testRun) hooks.onCollect(id);
+    },
+    complete() { s.completePending = true; },
+  };
+
+  function newRuntime() {
+    const g = room.grid.map(r => r.split(''));
+    const rt2 = { grid: g, latched: {}, leverUntil: {}, taken: {}, dug: {}, scooped: {}, pileTaken: false, rock: null, bg: null, built: {} };
+    const rk = ents('rock')[0];
+    if (rk) rt2.rock = { x: rk.col * T + 1, y: OY + rk.row * T + 1, w: 14, h: 14, locked: false };
+    return rt2;
+  }
+  function enterRoom(r, silent) {
+    room = r; rt = newRuntime(); roomT = 0; sonTried = 0; fade = silent ? 0 : 24; particles = [];
+    s.gateOpen = {}; s.carry = false; s.planks = s.planks || 0;
+    dadP.x = r.start.dad[0]; dadP.y = r.start.dad[1]; sonP.x = r.start.son[0]; sonP.y = r.start.son[1];
+    rt.bg = drawBg(r, rt.grid);
+    if (r.intro && !silent) say(r.intro, 320);
+  }
+
+  // ---------------------------------------------------------------- collision
+  const solidChar = (ch, who) => ch === 'T' || ch === 'W' || ch === '#' || (ch === 'g' && who !== 'son');
+  function gateRects() {
+    const out = [];
+    for (const g of room.ents) {
+      if (g.t !== 'gate' && g.t !== 'tug') continue;
+      const open = g.t === 'gate' ? s.gateOpen[g.id] : s.flags[g.id];
+      if (!open) out.push({ x: g.col * T, y: OY + g.rows[0] * T, w: T, h: g.rows.length * T });
+    }
+    return out;
+  }
+  function npcPos(n) { return { x: n.col * T + 8, y: OY + n.row * T + 14 }; }
+  function npcBoxes() {
+    const out = [];
+    for (const n of ents('npc')) {
+      const p = npcPos(n);
+      out.push({ x: p.x - 5, y: p.y - 6, w: 10, h: 6 });
+      if (n.cart) out.push({ x: p.x + 12, y: p.y - 12, w: 28, h: 12 });
+    }
+    return out;
+  }
+  function solidsAt(r, who, ignoreRock) {
+    const x0 = Math.floor(r.x / T), x1 = Math.floor((r.x + r.w - 0.01) / T);
+    const y0 = Math.floor((r.y - OY) / T), y1 = Math.floor((r.y + r.h - OY - 0.01) / T);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
+      if (solidChar(rt.grid[ty][tx], who)) return true;
+    }
+    for (const g of gateRects()) if (overlap(r, g)) return true;
+    for (const b of npcBoxes()) if (overlap(r, b)) return true;
+    if (!ignoreRock && rt.rock && overlap(r, rt.rock)) return true;
+    return false;
+  }
+
+  function move(p, dx, dy) {
+    const r = feet(p); r.x += dx; r.y += dy;
+    const rock = rt.rock;
+    if (rock && overlap(r, rock) && !solidsAt(r, p.who, true)) {
+      if (p === dadP) {                                  // Dad is strong: he can push the rock
+        if (rock.locked) return;
+        const nr = { x: rock.x + dx, y: rock.y + dy, w: rock.w, h: rock.h };
+        if (solidsAt(nr, 'rock', true) || overlap(nr, feet(sonP))) return;
+        rock.x = nr.x; rock.y = nr.y;
+        for (const pl of ents('plate')) {                // the rock clicks into a plate so it can't overshoot
+          const cx = tileCx(pl.col), cy = tileCy(pl.row);
+          if (Math.abs(rock.x + 7 - cx) < 6 && Math.abs(rock.y + 7 - cy) < 6) { rock.x = cx - 7; rock.y = cy - 7; rock.locked = true; }
+        }
+      } else { sonTried++; return; }                     // the son is too small
+    }
+    if (solidsAt(r, p.who)) return;
+    p.x += dx; p.y += dy; p.moving = 6;
+  }
+
+  // ---------------------------------------------------------------- rules
+  function plateOccupied(pl) {
+    const cx = tileCx(pl.col), cy = tileCy(pl.row);
+    const inside = (x, y) => Math.abs(x - cx) < 6 && Math.abs(y - cy) < 6;
+    return {
+      rock: !!rt.rock && inside(rt.rock.x + 7, rt.rock.y + 7),
+      dad: inside(dadP.x, dadP.y - 3), son: inside(sonP.x, sonP.y - 3),
+    };
+  }
+  function updateGates() {
+    const plates = ents('plate');
+    for (const g of ents('gate')) {
+      let open = !!rt.latched[g.id];
+      if (!open && g.by && g.by.length) {
+        const occ = g.by.map(id => plateOccupied(plates.find(p => p.id === id)));
+        if (g.mode === 'all') {
+          const a = occ[0], b = occ[1];
+          open = (a.dad && b.son) || (a.son && b.dad) || occ.every(o => o.rock);
+        } else open = occ.some(o => o.rock || o.dad || o.son);
+        if (open && g.latch) { rt.latched[g.id] = true; say(g.mode === 'all' ? 'Both plates! A hidden door slides open!' : 'Click! The gate opens and stays open.', 220); }
+      }
+      if (!open && (rt.leverUntil[g.id] || 0) > f) open = true;
+      const was = s.gateOpen[g.id];
+      s.gateOpen[g.id] = open;
+      if (open && !was && !g.latch && f > 5 && !(rt.leverUntil[g.id] > f)) say('The plate is pressed. The gate opens!', 150);
+      if (!open && was && f > 5 && !(rt.latched[g.id])) say(rt.leverUntil[g.id] ? 'The door shut. Pull a lever again!' : 'The gate shut again. Something heavy would hold the plate down!', 150);
+    }
+  }
+  const near = (p, list, dx, dy) => list.some(([c, r]) => Math.abs(p.x - tileCx(c)) < (dx || 24) && Math.abs(p.y - 3 - tileCy(r)) < (dy || 20));
+  function nearNpc(p, n) { const q = npcPos(n); return Math.abs(p.x - (q.x + (n.cart ? 6 : 0))) < 26 && Math.abs(p.y - q.y) < 20; }
+  function crateXY(c) {
+    const u = (f * c.speed + c.phase) % 2, v = u < 1 ? u : 2 - u;
+    return { x: c.col * T + 8, y: OY + (c.a + v * (c.b - c.a)) * T + 8 };
+  }
+  function burst(x, y, color, n) {
+    for (let i = 0; i < (n || 10); i++) particles.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2, t: 30 + (Math.random() * 20 | 0), c: color || '#ffe36e' });
+  }
+
+  function interact(p) {
+    // 1. villagers
+    for (const n of ents('npc')) if (nearNpc(p, n)) {
+      const t = n.talk(s); talkNpc = n; talk = t; line = 0; mode = 'talk'; return;
+    }
+    // 2. levers
+    for (const l of ents('lever')) if (Math.abs(p.x - tileCx(l.col)) < 20 && Math.abs(p.y - 3 - tileCy(l.row)) < 20) {
+      if (!s.flags.quest3) { say('Talk to the Baker first!', 120); return; }
+      rt.leverUntil[l.gate] = f + l.secs * 60; l.pulled = f;
+      say('Clunk! The door opens for ' + l.secs + ' seconds. Run!', 200); return;
+    }
+    // 3. planks
+    for (const pile of ents('pile')) if (!rt.pileTaken && Math.abs(p.x - tileCx(pile.col)) < 24 && Math.abs(p.y - 3 - tileCy(pile.row)) < 22) {
+      if (p !== dadP) { say('Too heavy for you! Dad is strong. Dad, pick up the planks!', 200); return; }
+      rt.pileTaken = true; s.carry = true; say('Dad is carrying the planks! Walk to the river bank and press ACTION.', 260); return;
+    }
+    // 4. build spots
+    for (const b of ents('build')) if (!s.flags[b.id] && near(p, b.at, 26, 22)) {
+      if (b.need === 'carry') {
+        if (!s.carry) { say(rt.pileTaken ? 'Dad has the planks. Bring them here!' : 'You need planks! There is a pile over there.', 200); return; }
+        if (p !== dadP) { say('The planks are with Dad. Dad, press ACTION here!', 200); return; }
+        s.carry = false;
+      } else {
+        const need = +b.need.split(':')[1];
+        if ((s.planks || 0) < need) { say('You need ' + need + ' planks. Scoop up the floating crates!', 200); return; }
+      }
+      for (const [c, r] of b.tiles) rt.grid[r][c] = 'b';
+      rt.bg = drawBg(room, rt.grid); s.flags[b.id] = true;
+      burst(p.x, p.y - 8, '#c58a52', 16); say('You built the bridge! Now cross it.', 260); return;
+    }
+    // 5. crates
+    for (const c of ents('crate')) if (!rt.scooped[c.id || c.phase]) {
+      const q = crateXY(c);
+      if (Math.abs(p.x - q.x) < 36 && Math.abs(p.y - 3 - q.y) < 24) {
+        if (!hasTool('net')) { say('You need a net to scoop that up!', 150); return; }
+        rt.scooped[c.id || c.phase] = true; s.planks = (s.planks || 0) + 1; burst(q.x, q.y, '#c58a52', 12);
+        say('Scooped a crate! Planks: ' + s.planks + ' of 3' + (s.planks >= 3 ? '. Now build the bridge at the water edge!' : ''), 220);
+        if (c.hat) { api.collect('fishing-hat'); say('Scooped a crate, and an old fishing hat was inside! Planks: ' + s.planks + ' of 3', 260); }
+        return;
+      }
+    }
+    // 6. dirt mounds (the son digs)
+    for (const m of ents('mound')) if (!rt.dug[m.id] && Math.abs(p.x - tileCx(m.col)) < 20 && Math.abs(p.y - 3 - tileCy(m.row)) < 20) {
+      if (!hasTool('shovel')) { say('If only we had a shovel...', 150); return; }
+      if (p !== sonP) { say('Let the little one dig! Son: press E.', 200); return; }
+      rt.dug[m.id] = true; burst(tileCx(m.col), tileCy(m.row), '#c99a6a', 16);
+      if (m.real) { api.grant('lantern'); api.collect('duck'); s.flags.lantern = true; say('Son dug up an old lantern and a rubber duck with a tiny crown!', 300); }
+      else say(m.joke, 200);
+      return;
+    }
+    // 7. the big gate: both players pull together
+    for (const tg of ents('tug')) if (!s.flags[tg.id] && near(p, tg.at, 26, 22)) {
+      tugAt[p.who] = f;
+      if (Math.abs(tugAt.dad - tugAt.son) <= 90 && near(dadP, tg.at, 26, 22) && near(sonP, tg.at, 26, 22)) {
+        s.flags[tg.id] = true; burst(tileCx(tg.col), tileCy(5), '#ffe36e', 24); say('HEAVE! The village gate swings open!', 260);
+      } else say('Heave! ...now your partner needs to pull too!', 150);
+      return;
+    }
+  }
+
+  function pickups() {
+    for (const k of ents('pickup')) {
+      if (rt.taken[k.id] || s.inv.collectibles.includes(k.id) && !k.flag) continue;
+      const cx = tileCx(k.col), cy = tileCy(k.row);
+      for (const p of players) if (Math.abs(p.x - cx) < 10 && Math.abs(p.y - 4 - cy) < 10) {
+        rt.taken[k.id] = true; burst(cx, cy, '#ffe36e', 14);
+        if (k.flag) { s.flags[k.flag] = true; say('You got ' + k.label + '! Take it back to the Baker.', 260); }
+        else { api.collect(k.id); say('Found: ' + Chapter1.COLLECTIBLES[k.id].name + '!', 260); }
+        break;
+      }
+    }
+  }
+
+  function checkExits() {
+    for (const e of ents('exit')) {
+      const inside = p => p.x >= e.zone[0] * T && p.x <= (e.zone[2] + 1) * T && p.y - 3 >= OY + e.zone[1] * T && p.y - 3 <= OY + (e.zone[3] + 1) * T;
+      const a = inside(dadP), b = inside(sonP);
+      if (!a && !b) continue;
+      if (e.need && !e.need(s)) { if (f - lastExitMsg > 150) { say(e.msg, 140); lastExitMsg = f; } continue; }
+      if (a && b) {
+        if (e.to === 'done') { s.completePending = true; return; }
+        if (e.to === 'finish') { mode = 'finish'; doneT = 0; return; }
+        const next = stage.rooms[e.to];
+        enterRoom(next, false);
+        if (stage.checkpoint === next.id && !testRun) hooks.onCheckpoint(stageId);
+        return;
+      }
+      if (f % 120 === 0) say('Wait for your partner at the edge!', 100);
+    }
+  }
+
+  function update() {
+    if (!running || paused) return;
+    f++; roomT++;
+    if (toastT > 0) toastT--;
+    if (fade > 0) fade--;
+    for (const q of particles) { q.x += q.vx; q.y += q.vy; q.vy += 0.04; q.t--; }
+    particles = particles.filter(q => q.t > 0);
+    if (mode === 'complete' || mode === 'finish') doneT++;
+    if (mode !== 'play') return;
+
+    for (const p of players) {
+      const sp = 1.3 * (p === dadP && s.carry ? 0.75 : 1);
+      let dx = 0, dy = 0;
+      if (KEYS[p.keys.left]) dx -= sp;
+      if (KEYS[p.keys.right]) dx += sp;
+      if (KEYS[p.keys.up]) dy -= sp;
+      if (KEYS[p.keys.down]) dy += sp;
+      if (dx) move(p, dx, 0);
+      if (dy) move(p, 0, dy);
+      if (p.moving > 0) { p.moving--; if (f % 9 === 0) particles.push({ x: p.x + (Math.random() * 4 - 2), y: p.y - 1, vx: 0, vy: -0.1, t: 14, c: room.dark ? '#5a5a70' : '#b8d89a' }); }
+    }
+    if (sonTried > 0 && f % 2 === 0) sonTried = Math.max(0, sonTried - 1);
+    if (sonTried > 25) { say('Too heavy for you! Dad is strong. Dad, push the rock!', 150); sonTried = 0; }
+    updateGates(); pickups(); checkExits();
+    if (!s.completePending && room.hint && roomT === 1100 && !Object.values(s.gateOpen).some(Boolean)) say(room.hint, 420);
+    if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; }
+  }
+
+  // ---------------------------------------------------------------- input
+  function onKeyDown(e) {
+    if (!running) return;
+    if (PREVENT.includes(e.code)) e.preventDefault();
+    KEYS[e.code] = true;
+    if (e.repeat) return;
+    if (e.code === 'Escape' || e.code === 'KeyP') { paused = !paused; return; }
+    if (paused) return;
+    if (e.code === 'KeyR' && mode === 'play') { enterRoom(room, true); say('Room reset.', 90); return; }
+    const who = players.find(p => p.act.includes(e.code));
+    if (!who) return;
+    if (mode === 'talk') {
+      line++;
+      if (line >= talk.lines.length) { mode = 'play'; if (talk.done) talk.done(api); talkNpc = null; if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; } }
+      return;
+    }
+    if (mode === 'complete') { if (doneT > 60) { running = false; testRun ? hooks.onExit() : hooks.onComplete(stageId); } return; }
+    if (mode === 'finish') { if (doneT > 60) { running = false; testRun ? hooks.onExit() : hooks.onFinish(); } return; }
+    interact(who);
+  }
+  const onKeyUp = e => { KEYS[e.code] = false; };
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keyup', onKeyUp);
+
+  // ---------------------------------------------------------------- drawing
+  function wrap(text, maxW) {
+    const words = text.split(' '), out = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (scene.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; }
+    if (cur) out.push(cur); return out;
+  }
+  const box = (x, y, w, h, a) => { scene.fillStyle = 'rgba(0,0,0,' + (a || 0.65) + ')'; scene.fillRect(x, y, w, h); };
+  const centered = (text, y, color) => { scene.fillStyle = color || '#fffbe0'; scene.textAlign = 'center'; scene.fillText(text, 160, y); scene.textAlign = 'left'; };
+
+  function drawWater() {
+    scene.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+      if (rt.grid[ty][tx] !== 'W') continue;
+      const ox = ((f / 3 + tx * 5 + ty * 3) % 14) | 0;
+      scene.fillRect(tx * T + ox, OY + ty * T + 5, 4, 1);
+      scene.fillRect(tx * T + (ox + 7) % 14, OY + ty * T + 12, 3, 1);
+    }
+  }
+  function drawHints() {
+    scene.font = '8px monospace';
+    const early = roomT < 600;
+    const boxes = [];
+    for (const p of players) {
+      const nearTalk = mode === 'play' && ents('npc').some(n => nearNpc(p, n));
+      if (!early && !nearTalk) continue;
+      const l1 = 'MOVE: ' + p.label, l2 = (nearTalk ? 'TALK: ' : 'ACTION: ') + p.actName;
+      const w = Math.max(l1.length, l2.length) * 4.8 + 8;
+      let x = p.big ? p.x + 14 - w : p.x - 14;
+      x = Math.round(Math.min(318 - w, Math.max(2, x)));
+      let y = Math.round(p.y - (p.big ? 50 : 42));
+      const o = boxes[0];
+      if (o && x < o.x + o.w && x + w > o.x && Math.abs(y - o.y) < 22) y = o.y - 22;
+      boxes.push({ x, y, w });
+      box(x, y, w, 20);
+      scene.fillStyle = '#fffbe0'; scene.fillText(l1, x + 4, y + 8);
+      scene.fillStyle = nearTalk ? (f % 30 < 15 ? '#ffffff' : '#ffe36e') : '#ffd34d'; scene.fillText(l2, x + 4, y + 17);
+    }
+  }
+  function drawDark() {
+    const g = darkLayer.getContext('2d');
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 320, 180);
+    g.fillStyle = 'rgba(4,6,16,0.84)'; g.fillRect(0, 0, 320, 180);
+    g.globalCompositeOperation = 'destination-out';
+    for (const p of players) {
+      const r = room.dark + Math.sin(f / 9) * 1.5, cx = p.x, cy = p.y - 8;
+      const grad = g.createRadialGradient(cx, cy, r * 0.35, cx, cy, r);
+      grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill();
+    }
+    // a little glow around the plates and gates so the puzzle is easy to find
+    scene.drawImage(darkLayer, 0, 0);
+  }
+
+  function render() {
+    scene.drawImage(rt.bg, 0, 0);
+    drawWater();
+    const items = [];
+    const stone = !!room.dark;
+    for (const pl of ents('plate')) {
+      const o = plateOccupied(pl);
+      const latched = ents('gate').some(g => (g.by || []).includes(pl.id) && rt.latched[g.id] && pl.latch);
+      plateArt(scene, pl.col * T, OY + pl.row * T, o.rock || o.dad || o.son || latched, pl.twin);
+    }
+    for (const g of ents('gate')) gateArt(scene, g.col * T, OY + g.rows[0] * T, g.rows.length * T, s.gateOpen[g.id], stone);
+    for (const g of ents('tug')) gateArt(scene, g.col * T, OY + g.rows[0] * T, g.rows.length * T, s.flags[g.id], false);
+    for (const l of ents('lever')) { const on = (rt.leverUntil[l.gate] || 0) > f; leverArt(scene, l.col * T, OY + l.row * T, on); if (!on && s.flags.quest3) sparkle(scene, l.col * T + 8, OY + l.row * T + 2, f); }
+    for (const m of ents('mound')) {
+      moundArt(scene, m.col * T, OY + m.row * T, rt.dug[m.id]);
+      if (!rt.dug[m.id] && hasTool('shovel')) sparkle(scene, m.col * T + 8 + Math.round(Math.sin(f / 10) * 2), OY + m.row * T + 5, f + m.col * 3);
+    }
+    for (const pile of ents('pile')) if (!rt.pileTaken) { pileArt(scene, pile.col * T, OY + pile.row * T); sparkle(scene, pile.col * T + 8, OY + pile.row * T - 2, f); }
+    for (const k of ents('pickup')) if (!rt.taken[k.id] && !(s.inv.collectibles.includes(k.id) && !k.flag)) {
+      const cx = tileCx(k.col), cy = tileCy(k.row) + Math.round(Math.sin(f / 12) * 1.5);
+      scene.fillStyle = 'rgba(0,0,0,0.25)'; scene.fillRect(cx - 5, cy + 7, 10, 2);
+      collectibleArt(scene, k.id, cx, cy); sparkle(scene, cx + 6, cy - 7, f + k.col);
+    }
+    for (const c of ents('crate')) if (!rt.scooped[c.id || c.phase]) {
+      const q = crateXY(c), bob = Math.round(Math.sin(f / 10 + c.phase * 9));
+      items.push({ y: 0, draw: () => { scene.fillStyle = 'rgba(255,255,255,0.5)'; scene.fillRect(q.x - 8, q.y + 6, 16, 1); crateArt(scene, q.x, q.y + bob); if (hasTool('net')) sparkle(scene, q.x + 6, q.y - 8, f); } });
+    }
+    for (const n of ents('npc')) {
+      const p = npcPos(n), bob = Math.round(Math.sin(f / 25 + n.col));
+      const sprite = n.kind === 'baker' ? baker : fishmonger;
+      items.push({ y: p.y, draw: () => sprite(scene, p.x, p.y + (bob > 0 ? -1 : 0)) });
+      if (n.cart) items.push({ y: p.y + 1, draw: () => cart(scene, p.x + 12, p.y + 2) });
+      const wantsTalk = mode === 'play' && ((n.id === 'fm' && !s.flags.quest) || (n.id === 'baker' && !s.flags.quest3) || (n.id === 'baker' && s.flags.flour) || (n.id === 'fm2' && s.flags.bridge));
+      if (wantsTalk) items.push({ y: 999, draw: () => { scene.fillStyle = '#ffe36e'; scene.font = '12px monospace'; scene.textAlign = 'center'; scene.fillText('!', p.x, p.y - 36 - (f % 40 < 20 ? 0 : 2)); scene.textAlign = 'left'; } });
+    }
+    if (rt.rock) items.push({ y: rt.rock.y + rt.rock.h, draw: () => { shadow(scene, rt.rock.x + 7, rt.rock.y + 12, 14); sphere(scene, rt.rock.x + 7, rt.rock.y + 7, 8, 7, ROCK); } });
+    for (const p of players) items.push({ y: p.y, draw: () => {
+      const bob = p.moving > 0 && Math.floor(f / 5) % 2 ? -1 : 0;
+      p.sprite(scene, Math.round(p.x), Math.round(p.y) + bob);
+      if (p === dadP && s.carry) plankIcon(scene, Math.round(p.x), Math.round(p.y) - 36);
+    } });
+    items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
+    for (const q of particles) { scene.fillStyle = q.c; scene.globalAlpha = Math.min(1, q.t / 14); scene.fillRect(Math.round(q.x), Math.round(q.y), 2, 2); scene.globalAlpha = 1; }
+    if (room.dark) drawDark();
+    drawHints();
+
+    // objective banner and small reminders
+    scene.font = '8px monospace';
+    const goal = room.goal(s), gw = scene.measureText(goal).width + 12;
+    box(160 - gw / 2, 4, gw, 12); centered(goal, 13, '#ffe36e');
+    scene.fillStyle = 'rgba(255,255,255,0.6)'; scene.font = '7px monospace';
+    scene.fillText('Esc: pause   R: reset room', 4, 176); scene.font = '8px monospace';
+
+    if (toastT > 0 && mode === 'play') {
+      const lines = wrap(toast, 280), h = lines.length * 10 + 6, top = 168 - h;
+      box(14, top, 292, h); lines.forEach((t, i) => centered(t, top + 9 + i * 10, '#fffbe0'));
+    }
+    if (mode === 'talk') {
+      box(10, 112, 300, 62, 0.82);
+      scene.fillStyle = '#ffe36e'; scene.fillText(talkNpc.name, 18, 124);
+      scene.fillStyle = '#fffbe0';
+      wrap(talk.lines[line], 284).forEach((t, i) => scene.fillText(t, 18, 137 + i * 10));
+      scene.fillStyle = f % 40 < 20 ? '#ffe36e' : '#a08a3a'; scene.textAlign = 'right';
+      scene.fillText('press ACTION: ' + (line < talk.lines.length - 1 ? 'next' : 'got it!'), 304, 168); scene.textAlign = 'left';
+    }
+    if (mode === 'complete') {
+      box(0, 0, 320, 180, 0.62);
+      scene.font = '12px monospace'; centered('Stage ' + stageId + ' complete!', 50, '#ffe36e');
+      scene.font = '9px monospace'; centered(stage.name, 66);
+      let y = 86;
+      for (const t of s.gotTools) { centered('You got: ' + ({ net: 'the fishing net', shovel: 'the shovel', lantern: 'the lantern' }[t] || t) + '!', y, '#9dffb0'); y += 12; }
+      for (const id of s.gotItems) { centered('Found: ' + Chapter1.COLLECTIBLES[id].name, y, '#ffd34d'); y += 12; }
+      if (doneT > 60) centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', 150, '#ffe36e');
+      scene.font = '8px monospace';
+    }
+    if (mode === 'finish') {
+      box(0, 0, 320, 180, 0.7);
+      scene.font = '12px monospace'; centered('Chapter One complete!', 44, '#ffe36e');
+      scene.font = '9px monospace';
+      centered('The village is open again. The bridges are fixed,', 64);
+      centered('the Baker has her flour, and the Fishmonger', 76);
+      centered('has his cart back. Thank you, heroes!', 88);
+      centered('Collectibles found: ' + s.inv.collectibles.length + ' of 5', 108, '#ffd34d');
+      centered('Made by Dad and [son\'s name]', 126);
+      if (doneT > 60) centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION for the menu', 152, '#ffe36e');
+      scene.font = '8px monospace';
+    }
+    if (paused) {
+      box(0, 0, 320, 180, 0.6);
+      scene.font = '12px monospace'; centered('PAUSED', 70);
+      scene.font = '9px monospace'; centered('Esc or P to keep playing', 90); centered(room.goal(s), 112, '#ffe36e'); scene.font = '8px monospace';
+    }
+    if (fade > 0) { scene.fillStyle = 'rgba(0,0,0,' + (fade / 24).toFixed(2) + ')'; scene.fillRect(0, 0, 320, 180); }
+  }
+
+  // Each start gets its own loop, so a quick stop and start can never leave two loops running.
+  let gen = 0;
+  function startLoop() {
+    const mine = ++gen;
+    const tick = t => {
+      if (!running || mine !== gen) return;
+      acc += Math.min(100, t - lastT); lastT = t;
+      while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+      render();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  return {
+    hooks,
+    // inv: what the family already owns ({tools, helped, collectibles}). fromCheckpoint starts in the stage's checkpoint room.
+    start(id, fromCheckpoint, test, inv) {
+      stageId = id; stage = Chapter1.stages[id]; testRun = !!test; KEYS = {}; paused = false; mode = 'play'; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
+      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, planks: 0, carry: false, completePending: false };
+      enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
+      running = true; acc = 0; lastT = performance.now();
+      startLoop();
+    },
+    stop() { running = false; },
+    _debug: {
+      step(n) { for (let i = 0; i < n; i++) update(); render(); },
+      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast }),
+      key(code) { onKeyDown({ code, repeat: false, preventDefault() {} }); onKeyUp({ code }); },
+      hold(code, on) { KEYS[code] = on; },
+      put(who, x, y) { const p = who === 'dad' ? dadP : sonP; p.x = x; p.y = y; },
+      tile(who, c, r) { const p = who === 'dad' ? dadP : sonP; p.x = tileCx(c); p.y = OY + r * T + 11; },
+      crate(i) { const c = ents('crate')[i], q = crateXY(c); return q; },
+    },
+  };
+})();

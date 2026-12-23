@@ -1,0 +1,138 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Chapter1 = require('../src/chapter1.js');
+const Stages = require('../src/stages.js');
+const Save = require('../src/save.js');
+
+const { COLS, ROWS, OY, TILE } = Chapter1;
+const rooms = [];
+for (const [sid, st] of Object.entries(Chapter1.stages)) for (const r of Object.values(st.rooms)) rooms.push({ sid: +sid, st, r });
+
+const tileOf = (x, y) => [Math.floor(x / TILE), Math.floor((y - OY) / TILE)];
+
+test('every stage with story content is in the stage list and marked ready', () => {
+  for (const sid of Object.keys(Chapter1.stages)) assert.equal(Stages.byId(+sid).ready, true, 'stage ' + sid);
+  for (const s of Stages.LIST) if (s.id !== 7) assert.ok(Chapter1.stages[s.id], 'stage ' + s.id + ' has content');
+});
+
+test('rooms are 20 by 11 and use only known tiles', () => {
+  for (const { r } of rooms) {
+    assert.equal(r.grid.length, ROWS, r.id);
+    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,b]+$/, r.id); }
+  }
+});
+
+test('every stage names a start room, and the checkpoint room exists', () => {
+  for (const [sid, st] of Object.entries(Chapter1.stages)) {
+    assert.ok(st.rooms[st.start], 'stage ' + sid);
+    if (st.checkpoint) assert.ok(st.rooms[st.checkpoint]);
+  }
+});
+
+test('the players start on open ground', () => {
+  for (const { r } of rooms) for (const [x, y] of [r.start.dad, r.start.son]) {
+    const [c, row] = tileOf(x, y - 3);
+    assert.ok(!'TW#g'.includes(r.grid[row][c]), r.id + ' start ' + x + ',' + y);
+  }
+});
+
+test('things are placed inside the room and not inside walls', () => {
+  for (const { r } of rooms) for (const e of r.ents) {
+    const cells = [];
+    if (e.col !== undefined && e.row !== undefined) cells.push([e.col, e.row]);
+    if (e.t === 'gate' || e.t === 'tug') for (const row of e.rows) cells.push([e.col, row]);
+    for (const [c, row] of cells) {
+      assert.ok(c >= 0 && c < COLS && row >= 0 && row < ROWS, r.id + ' ' + e.t);
+      if (e.t !== 'crate') assert.ok(!'TW#'.includes(r.grid[row][c]), r.id + ' ' + e.t + ' at ' + c + ',' + row + ' is on ' + r.grid[row][c]);
+    }
+  }
+});
+
+test('ids used by gates, plates and levers match up', () => {
+  for (const { r } of rooms) {
+    const plates = r.ents.filter(e => e.t === 'plate').map(e => e.id);
+    const gates = r.ents.filter(e => e.t === 'gate').map(e => e.id);
+    for (const g of r.ents.filter(e => e.t === 'gate')) for (const p of g.by) assert.ok(plates.includes(p), r.id + ' gate ' + g.id + ' needs plate ' + p);
+    for (const l of r.ents.filter(e => e.t === 'lever')) assert.ok(gates.includes(l.gate), r.id + ' lever ' + l.id);
+    assert.equal(new Set(r.ents.filter(e => e.id).map(e => e.id)).size, r.ents.filter(e => e.id).length, r.id + ' duplicate ids');
+  }
+});
+
+test('every collectible is in the save list and has a description', () => {
+  for (const id of Object.keys(Chapter1.COLLECTIBLES)) assert.ok(Save.COLLECTIBLES.includes(id), id);
+  for (const id of Save.COLLECTIBLES) assert.ok(Chapter1.COLLECTIBLES[id].name && Chapter1.COLLECTIBLES[id].text, id);
+  const placed = new Set();
+  for (const { r } of rooms) for (const e of r.ents) if (e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]) placed.add(e.id);
+  placed.add('duck'); placed.add('fishing-hat');   // found by digging and by net, not lying on the ground
+  assert.deepEqual([...placed].sort(), Save.COLLECTIBLES.slice().sort());
+});
+
+// Walk the room as one player would, with every gate open and every build spot built.
+function reach(r, who) {
+  const open = (c, row) => {
+    if (c < 0 || row < 0 || c >= COLS || row >= ROWS) return false;
+    const ch = r.grid[row][c];
+    if (ch === 'g') return who === 'son';
+    if (ch === 'W') return r.ents.some(e => e.t === 'build' && e.tiles.some(([a, b]) => a === c && b === row));
+    return !'T#'.includes(ch);
+  };
+  const [sc, sr] = tileOf(...(who === 'dad' ? r.start.dad : r.start.son).map((v, i) => (i ? v - 3 : v)));
+  const seen = new Set([sc + ',' + sr]), q = [[sc, sr]];
+  while (q.length) {
+    const [c, row] = q.pop();
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = [c + dc, row + dr], k = n.join(',');
+      if (!seen.has(k) && open(...n)) { seen.add(k); q.push(n); }
+    }
+  }
+  return seen;
+}
+
+test('both players can reach every exit, and the son can reach what only he can', () => {
+  for (const { r } of rooms) {
+    const dad = reach(r, 'dad'), son = reach(r, 'son');
+    for (const e of r.ents.filter(x => x.t === 'exit')) {
+      const [c0, r0, c1, r1] = e.zone;
+      for (let c = c0; c <= c1; c++) for (let row = r0; row <= r1; row++) {
+        assert.ok(dad.has(c + ',' + row), r.id + ' dad reaches exit ' + c + ',' + row);
+        assert.ok(son.has(c + ',' + row), r.id + ' son reaches exit ' + c + ',' + row);
+      }
+    }
+    for (const e of r.ents.filter(x => x.t === 'pickup' || x.t === 'mound' || x.t === 'lever' || x.t === 'npc')) {
+      assert.ok(son.has(e.col + ',' + e.row), r.id + ' son reaches ' + e.t + ' ' + (e.id || ''));
+    }
+  }
+});
+
+test('some places really are son-only', () => {
+  const nooks = [];
+  for (const { r } of rooms) for (const e of r.ents.filter(x => x.t === 'pickup' || x.t === 'plate')) {
+    if (!reach(r, 'dad').has(e.col + ',' + e.row)) nooks.push(r.id + ':' + e.id);
+  }
+  assert.ok(nooks.length >= 3, 'son-only places: ' + nooks.join(', '));
+});
+
+test('dialogue lines fit the screen box', () => {
+  const s = { flags: { quest: true, bridge: true, flour: true, quest3: true, lantern: true }, inv: { collectibles: ['rolling-pin'] } };
+  for (const { r } of rooms) for (const n of r.ents.filter(e => e.t === 'npc')) {
+    for (const flags of [{}, s.flags]) {
+      const t = n.talk({ flags, inv: s.inv });
+      assert.ok(t.lines.length >= 1 && t.lines.length <= 4);
+      for (const l of t.lines) assert.ok(l.length <= 130, n.id + ': ' + l);
+    }
+  }
+});
+
+test('goal banners fit across the screen (320 pixels is about 60 characters)', () => {
+  const combos = [{}, { quest: true }, { bridge: true }, { bridge2: true }, { quest3: true }, { quest3: true, flour: true }, { lantern: true }, { gate8: true }];
+  for (const { r } of rooms) for (const flags of combos) for (const open of [{}, { g1: true, g2: true, gh: true }]) {
+    for (const carry of [false, true]) {
+      const g = r.goal({ flags, gateOpen: open, planks: 2, carry });
+      assert.ok(g.length <= 56, r.id + ': ' + g);
+    }
+  }
+});
+
+test('intro and hint messages are short enough for the message box', () => {
+  for (const { r } of rooms) for (const t of [r.intro, r.hint]) if (t) assert.ok(t.length <= 150, r.id + ': ' + t);
+});

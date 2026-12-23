@@ -17,6 +17,8 @@
       <div class="menu">
         <button id="continue">Continue</button>
         <button id="newgame">New Game</button>
+        <button id="selectBtn" hidden>Chapter Select</button>
+        <button id="collectBtn">Collectibles</button>
         <button id="optionsBtn">Options</button>
         <button id="controlsBtn">Controls</button>
         <button id="exportBtn">Export Save</button>
@@ -39,6 +41,17 @@
       <h2>Test menu</h2>
       <p>For testing only. Nothing here changes the family save.</p>
       <div class="menu" id="stageList"></div>
+      <p><button class="back">Back</button></p>
+    </div>
+    <div id="select" class="panel" hidden>
+      <h2>Chapter Select</h2>
+      <p>Replay any stage. Your progress is never lost.</p>
+      <div class="menu" id="selectList"></div>
+      <p><button class="back">Back</button></p>
+    </div>
+    <div id="collectibles" class="panel" hidden>
+      <h2>Collectibles</h2>
+      <div id="collectList"></div>
       <p><button class="back">Back</button></p>
     </div>
     <div id="controls" class="panel" hidden>
@@ -73,14 +86,14 @@
     </div>
   </div>
 </div>
-<p><small>Chapter One (first draft): the start of Stage 1 and the Raft Run are playable. More is on the way. Progress is saved in this browser.</small></p>
+<p><small>Chapter One (first draft). Progress is saved in this browser. Progress is saved in this browser.</small></p>
 <script src="src/art.js"></script>
 <script src="src/save.js"></script>
 <script src="src/options.js"></script>
 <script src="src/stages.js"></script>
-<script src="src/rooms.js"></script>
+<script src="src/chapter1.js"></script>
 <script src="src/raft.js"></script>
-<script src="src/stage1.js"></script>
+<script src="src/adventure.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

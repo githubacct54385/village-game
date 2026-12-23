@@ -23,7 +23,7 @@ const CHECKPOINT_AT = 2400;   // halfway down the river
 const FINISH_AT = 4800;
 let f = 0, scroll = 0, raft = RAFT_MAX, score = 0, state = 'intro', shake = 0, splash = [];
 let running = false, paused = false, usedCheckpoint = false, acc = 0, lastT = 0, banner2 = '', banner2T = 0;
-const hooks = { onCheckpoint() {}, onWin() {}, onExit() {} };
+const hooks = { onCheckpoint() {}, onWin() {}, onComplete() {}, onExit() {} };
 let testRun = false;
 
 function reset(fromCheckpoint) {
@@ -62,7 +62,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (state === 'won') {
-    if (isAct || e.code === 'KeyM') { running = false; hooks.onExit(); }
+    if (isAct) { running = false; (testRun ? hooks.onExit : hooks.onComplete)(); }
+    else if (e.code === 'KeyM') { running = false; hooks.onExit(); }
     return;
   }
   if (dadP.act.includes(e.code)) swipe(dadP);
@@ -356,7 +357,7 @@ function drawWon() {
   scene.font = '11px monospace'; scene.fillText('You made it down the river!', W / 2, 74);
   scene.font = '9px monospace';
   scene.fillText('Fish fended off: ' + score, W / 2, 92);
-  scene.fillText('Press E or SHIFT to go back to the menu', W / 2, 110);
+  scene.fillText(testRun ? 'Press E or SHIFT to go back to the menu' : 'Press E or SHIFT to go on', W / 2, 110);
   scene.textAlign = 'left';
 }
 
@@ -371,13 +372,18 @@ function render() {
 }
 
 // Game steps run at a fixed 60 per second, whatever the screen's refresh rate.
-function loop(t) {
-  if (!running) return;
-  acc += Math.min(100, t - lastT); lastT = t;
-  const STEP = 1000 / 60;
-  while (acc >= STEP) { if (!paused) update(); acc -= STEP; }
-  render();
-  requestAnimationFrame(loop);
+let gen = 0;
+function startLoop() {
+  const mine = ++gen;
+  const tick = t => {
+    if (!running || mine !== gen) return;
+    acc += Math.min(100, t - lastT); lastT = t;
+    const STEP = 1000 / 60;
+    while (acc >= STEP) { if (!paused) update(); acc -= STEP; }
+    render();
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 const Raft = {
@@ -390,7 +396,7 @@ const Raft = {
     reset(fromCheckpoint);
     if (!fromCheckpoint) state = 'intro';
     running = true; acc = 0; lastT = performance.now();
-    requestAnimationFrame(loop);
+    startLoop();
   },
   stop() { running = false; },
   // for tests and screenshots

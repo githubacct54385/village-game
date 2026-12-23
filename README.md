@@ -6,17 +6,30 @@ A co-op, two-player browser game for a parent and their 6-year-old. Two people s
 
 ![Main menu](docs/screenshots/menu.png)
 
-This is a **first draft of Chapter One**. New Game starts at the beginning of Stage 1 and plays straight through what's built so far:
+This is a **first draft of all of Chapter One**. New Game starts at the beginning and plays straight through eight stages, saving as you go:
 
-1. **Meet the Stinky Fishmonger.** Walk up to him and press your action key. He gives you your quest.
-2. **Walk to the old bridge** (both players go to the right edge).
-3. **Solve the first puzzle.** A gate blocks the bridge. Dad is strong enough to push the heavy rock onto the pressure plate to open it. The son is too small to push it. (Standing on the plate also opens the gate.)
+1. **Fishmonger's Bridge:** meet the Stinky Fishmonger, solve a gate puzzle, and fix the bridge.
+2. **Net Fishing:** scoop floating crates for planks.
+3. **The Baker's Flour:** beat the timed door.
+4. **Digging:** the son digs up buried treasure.
+5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed.
+6. **The Hidden Tunnel:** two heroes, two plates.
+7. **Raft Run:** fend off the mean fish.
+8. **The Village Gate:** pull it open together.
+
+Dad is strong (he pushes rocks and carries planks) and the son is small (he squeezes through narrow gaps and digs). Every puzzle needs both of you. See [the plan](docs/PLAN.md), and [decisions and open questions](docs/OPEN_QUESTIONS.md) from the first full build.
 
 ![Meet the Fishmonger](docs/screenshots/stage1-fishmonger.png)
 
 ![The old bridge puzzle](docs/screenshots/stage1-bridge-puzzle.png)
 
-The Raft Run (stage 7) is also playable from the Test menu. The other stages are still to come. See [the plan](docs/PLAN.md).
+![Net fishing](docs/screenshots/stage2-net-fishing.png)
+
+![The Baker](docs/screenshots/stage3-baker.png)
+
+![The dark cave](docs/screenshots/stage5-cave.png)
+
+![The village gate](docs/screenshots/stage8-gate.png)
 
 ![Raft Run](docs/screenshots/raft-play.png)
 
@@ -27,7 +40,7 @@ The Raft Run (stage 7) is also playable from the Test menu. The other stages are
 | Move | Arrow keys | W A S D |
 | Action / attack | Right Shift or `/` | E |
 
-Esc or P pauses. On the old bridge, R resets the puzzle. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
+Esc or P pauses. R resets the room if a rock gets stuck. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 
 ## Difficulty
 
