@@ -17,7 +17,12 @@ Together Tales is a two-player browser game for a parent and their 6-year-old, p
 - Saves live in the browser (`localStorage`) and can be exported and imported as JSON. See `src/save.js`.
 - Treat imported files as untrusted. Parse as JSON only. Never `eval`, `new Function`, or insert file contents with `innerHTML`. Accept only known fields, types, ranges and item names; keep the size cap, version tag and checksum.
 - Saves hold game progress only: no names, accounts or anything from the computer.
+- The page has a strict Content Security Policy in `index.html` (own files only, no network connections, no inline scripts or styles). Do not loosen it, and do not add third-party scripts, fonts or trackers. No `unsafe-inline` or `unsafe-eval`.
+- Never store personal details (full names, emails, accounts) in saves, code or docs. Use "Dad" and "Son".
 - If you add a save field, update `src/save.js` validation, bump the version if old saves would break, and add tests in `test/`.
+
+## Repository settings (done by the owner, not by agents)
+`main` should be protected: pull requests required, the `test` check must pass, no force pushes. Two-factor sign-in and secret scanning should be on for the account and repo.
 
 ## Controls
 Dad: arrow keys to move, Right Shift or `/` to swipe. Son: W A S D to move, E to swipe. Esc or P pauses. Keep the two sides of the keyboard separate and don't add shared keys.
