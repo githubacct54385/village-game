@@ -177,7 +177,7 @@ const Chapter1 = (() => {
     ents: [
       { t: 'plate', id: 'p1', col: 2, row: 1, latch: true },
       { t: 'pickup', id: 'potato-rock', col: 4, row: 1 },
-      { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A treasure chest! Inside is a grappling hook! Press ACTION by a glowing post to zip across gaps.' },
+      { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A chest! A grappling hook! Son: press ACTION by a glowing post to zip across. Dad follows on the rope.' },
       { t: 'gate', id: 'g1', col: 9, rows: [5, 6, 7], by: ['p1'], latch: true },
       { t: 'rock', col: 11, row: 6 },
       { t: 'plate', id: 'p2', col: 15, row: 6, latch: true },
@@ -210,8 +210,8 @@ const Chapter1 = (() => {
       { t: 'exit', zone: [17, 4, 18, 6], to: 'done' },
     ],
     goal: s => s.gateOpen.gx ? 'Goal: hook across, then both go through the door' : 'Goal: hook across the gaps and step on the plate',
-    intro: 'A deep chasm! Stand by a glowing post and press ACTION to throw the grappling hook.',
-    hint: 'Hint: cross to the island, step on the plate, then hook to the far side.',
+    intro: 'A deep chasm! Son throws the grappling hook at a glowing post. Then Dad grabs the rope!',
+    hint: 'Hint: Son hooks across first, then Dad follows. Step on the plate, then hook on.',
   };
 
   // ---------------------------------------------------------------- Stage 6 (hidden tunnel)

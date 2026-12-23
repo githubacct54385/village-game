@@ -426,6 +426,10 @@ const Adventure = (() => {
     // 9. grappling hook posts
     for (const po of ents('post')) if (inTiles(p, po.from)) {
       if (!hasTool('hook')) { say('A sturdy post! If only we had a grappling hook...', 160); return true; }
+      if (p === dadP) {                                  // the hook is the son's tool: once he is across, he pulls Dad over
+        const sonThere = Math.abs(sonP.x - tileCx(po.land[0])) < 24 && Math.abs(sonP.y - 3 - tileCy(po.land[1])) < 24;
+        if (!sonThere) { say("The hook is the son's tool! Son: hook across first. Then Dad grabs the rope!", 220); return true; }
+      }
       p.zip = { x0: p.x, y0: p.y, x1: tileCx(po.land[0]) + (p === dadP ? -2 : 2), y1: OY + po.land[1] * T + 14, t: 0, dur: 22, post: po };
       p.face = { x: Math.sign(po.land[0] * T - p.x) || 1, y: 0 }; return true;
     }
@@ -520,7 +524,7 @@ const Adventure = (() => {
     if (sonTried > 0 && f % 2 === 0) sonTried = Math.max(0, sonTried - 1);
     if (sonTried > 25) { say('Too heavy for you! Dad is strong. Dad, push the rock!', 150); sonTried = 0; }
     updateEnemies();
-    if (hasTool('hook') && !s.flags.hookHint && players.some(p => ents('post').some(po => inTiles(p, po.from)))) { s.flags.hookHint = true; say('A glowing post! Press ACTION to throw the grappling hook across.', 300); }
+    if (hasTool('hook') && !s.flags.hookHint && players.some(p => ents('post').some(po => inTiles(p, po.from)))) { s.flags.hookHint = true; say('A glowing post! Son: press ACTION to throw the grappling hook. Then Dad grabs the rope!', 320); }
     updateGates(); pickups(); checkExits();
     if (!s.completePending && room.hint && roomT === 1100 && !Object.values(s.gateOpen).some(Boolean)) say(room.hint, 420);
     if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; }
