@@ -10,6 +10,7 @@ h1 { margin: 0; font-size: 22px; }
 .menu { display: grid; gap: 0.6em; justify-items: center; }
 button, .filebtn { font: inherit; font-size: 1.15em; padding: 0.5em 1.4em; min-width: 13em; border-radius: 0.5em; border: 3px solid #2b1d14; background: #ffe36e; color: #2b1d14; cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { background: #fff3a8; outline: 3px solid #fff; }
+button[aria-pressed="true"] { background: #8fe0a8; }
 button:disabled { opacity: 0.45; cursor: default; }
 table { margin: 0.5em auto; border-collapse: collapse; font-size: 1em; }
 td, th { border: 2px solid #2b1d14; padding: 0.4em 0.9em; background: #3d7a4a; }
@@ -17,3 +18,8 @@ td, th { border: 2px solid #2b1d14; padding: 0.4em 0.9em; background: #3d7a4a; }
 small { opacity: 0.8; }
 .inline { display: inline-block; }
 [hidden] { display: none !important; }
+.testflag { position: absolute; top: 6px; left: 8px; background: #ff5a5a; color: #fff; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 14px; z-index: 2; }
+#stageList { gap: 0.3em; }
+#stageList button { font-size: 0.85em; padding: 0.3em 1em; min-width: 18em; }
+#stageList .row { display: flex; gap: 0.5em; }
+#stageList .row button:last-child:not(:first-child) { min-width: 0; }

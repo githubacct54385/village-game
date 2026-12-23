@@ -19,6 +19,14 @@ This is a **first draft of Chapter One**. The playable part is the Raft Run (sta
 
 Esc or P pauses. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 
+## Difficulty
+
+Options → Easy, Normal or Hard. **Easy is the default**: slower fish, longer warnings and a wider swipe, so a 6-year-old and a parent can play together without getting frustrated. The choice is remembered in the browser and is not part of the save file.
+
+## Testing a stage (for Dad)
+
+Add `?test` to the game's address (`.../village-game/?test`) to get a **Test menu** on the main menu. It lists every stage so you can jump straight to one, and the raft run can start from its halfway checkpoint. Test runs never read or change the family save. Without `?test` the menu is not shown.
+
 ## Saving
 
 - Progress is saved in your browser automatically at checkpoints.

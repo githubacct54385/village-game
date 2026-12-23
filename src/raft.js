@@ -12,14 +12,19 @@ const players = [dadP, sonP];
 
 let KEYS = {};
 let fish = [];
-const REACH_X = 42, REACH_Y = 26;   // how far a swipe reaches (was 28 by 18)
-const FISH_SPEED = 0.6, RAPIDS_SPEED = 0.9;   // pixels per step (was 0.9 and 1.3)
-const WARN_FRAMES = 130;      // about 2.2 seconds at 60 steps a second
+// Difficulty numbers come from Options.raft(), set when a run starts.
+let REACH_X = 42, REACH_Y = 26, FISH_SPEED = 0.6, RAPIDS_SPEED = 0.9, WARN_FRAMES = 130, SPAWN = 120, RAPIDS_SPAWN = 80;
+function applyDifficulty() {
+  const d = Options.raft();
+  REACH_X = d.reachX; REACH_Y = d.reachY; FISH_SPEED = d.fishSpeed; RAPIDS_SPEED = d.rapidsSpeed;
+  WARN_FRAMES = d.warn; SPAWN = d.spawn; RAPIDS_SPAWN = d.rapidsSpawn;
+}
 const CHECKPOINT_AT = 2400;   // halfway down the river
 const FINISH_AT = 4800;
 let f = 0, scroll = 0, raft = RAFT_MAX, score = 0, state = 'intro', shake = 0, splash = [];
 let running = false, paused = false, usedCheckpoint = false, acc = 0, lastT = 0, banner2 = '', banner2T = 0;
 const hooks = { onCheckpoint() {}, onWin() {}, onExit() {} };
+let testRun = false;
 
 function reset(fromCheckpoint) {
   usedCheckpoint = !!fromCheckpoint;
@@ -90,7 +95,7 @@ function update() {
 
   players.forEach(movePlayer);
 
-  const interval = rapids ? 80 : 120;
+  const interval = rapids ? RAPIDS_SPAWN : SPAWN;
   if (f % interval === 0) {
     const fromLeft = Math.random() > 0.5;
     fish.push({
@@ -126,10 +131,10 @@ function update() {
   splash.forEach(s => s.t--);
   splash = splash.filter(s => s.t > 0);
 
-  if (f === CHECKPOINT_AT && !usedCheckpoint) { lastHalf = true; hooks.onCheckpoint(); banner2 = 'Checkpoint saved!'; banner2T = 120; }
+  if (f === CHECKPOINT_AT && !usedCheckpoint) { lastHalf = true; if (!testRun) hooks.onCheckpoint(); banner2 = testRun ? 'Checkpoint reached (test run, not saved)' : 'Checkpoint saved!'; banner2T = 120; }
   if (f >= CHECKPOINT_AT) lastHalf = true;
   if (banner2T > 0) banner2T--;
-  if (f >= FINISH_AT) { state = 'won'; hooks.onWin(score); return; }
+  if (f >= FINISH_AT) { state = 'won'; if (!testRun) hooks.onWin(score); return; }
   if (raft <= 0) state = 'over';
 }
 
@@ -377,7 +382,10 @@ function loop(t) {
 
 const Raft = {
   hooks,
-  start(fromCheckpoint) {
+  // test = true when started from the test menu: nothing is saved.
+  start(fromCheckpoint, test) {
+    testRun = !!test;
+    applyDifficulty();
     KEYS = {}; paused = false; lastHalf = !!fromCheckpoint;
     reset(fromCheckpoint);
     if (!fromCheckpoint) state = 'intro';

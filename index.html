@@ -17,11 +17,29 @@
       <div class="menu">
         <button id="continue">Continue</button>
         <button id="newgame">New Game</button>
+        <button id="optionsBtn">Options</button>
         <button id="controlsBtn">Controls</button>
         <button id="exportBtn">Export Save</button>
         <button id="importBtn">Import Save</button>
         <button id="creditsBtn">Credits</button>
+        <button id="testBtn" hidden>Test menu</button>
       </div>
+    </div>
+    <div id="options" class="panel" hidden>
+      <h2>Options</h2>
+      <p>How hard should the raft run be?</p>
+      <div class="menu" id="difficulty">
+        <button data-level="easy">Easy (best to start)</button>
+        <button data-level="normal">Normal</button>
+        <button data-level="hard">Hard</button>
+      </div>
+      <p><button class="back">Back</button></p>
+    </div>
+    <div id="testmenu" class="panel" hidden>
+      <h2>Test menu</h2>
+      <p>For testing only. Nothing here changes the family save.</p>
+      <div class="menu" id="stageList"></div>
+      <p><button class="back">Back</button></p>
     </div>
     <div id="controls" class="panel" hidden>
       <h2>Controls</h2>
@@ -58,6 +76,8 @@
 <p><small>Chapter One (first draft): the Raft Run is playable. More stages are on the way. Progress is saved in this browser.</small></p>
 <script src="src/art.js"></script>
 <script src="src/save.js"></script>
+<script src="src/options.js"></script>
+<script src="src/stages.js"></script>
 <script src="src/raft.js"></script>
 <script src="src/main.js"></script>
 </body>
