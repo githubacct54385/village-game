@@ -1,0 +1,120 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Save = require('../src/save.js');
+
+function good() { return Object.assign(Save.blank(), { tools: ['net', 'shovel'], helped: ['fishmonger'], collectibles: ['sock'], checkpoint: 1, best: 12 }); }
+function file(data, over) { return JSON.stringify(Object.assign({ game: 'village-game', version: 1, data, checksum: null }, over)); }
+// Builds a file with a correct checksum for arbitrary (possibly bad) data, by borrowing the checksum of a good one.
+function exported(data) { return JSON.parse(Save.exportText(data)); }
+
+test('export then import gives back the same save', () => {
+  const d = good();
+  const r = Save.parseFile(Save.exportText(d));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data, d);
+});
+
+test('a brand new save is valid', () => {
+  assert.equal(Save.validate(Save.blank()).ok, true);
+});
+
+test('accidental damage is caught by the checksum', () => {
+  const t = Save.exportText(good()).replace('"best": 12', '"best": 13');
+  const r = Save.parseFile(t);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /damaged/);
+});
+
+test('files over the size cap are refused', () => {
+  assert.equal(Save.parseFile(' '.repeat(100 * 1024 + 1) + Save.exportText(good())).ok, false);
+  assert.equal(Save.parseFile('x'.repeat(5e6)).ok, false);
+});
+
+test('random text, empty text and non-strings are refused', () => {
+  for (const bad of ['', 'hello', '{', '[]', 'null', '42', '"str"', undefined, null, 42, {}, []]) {
+    assert.equal(Save.parseFile(bad).ok, false, String(bad));
+  }
+});
+
+test('files from other games or unknown versions are refused', () => {
+  const e = exported(good());
+  assert.equal(Save.parseFile(JSON.stringify({ ...e, game: 'other' })).ok, false);
+  for (const v of [0, 2, 99, '1', null]) assert.equal(Save.parseFile(JSON.stringify({ ...e, version: v })).ok, false);
+  assert.equal(Save.parseFile(JSON.stringify({ game: 'village-game', data: e.data, checksum: e.checksum })).ok, false);
+});
+
+test('unknown extra fields are refused, never copied', () => {
+  const d = { ...good(), name: 'Sam', email: 'a@b.c' };
+  assert.equal(Save.validate(d).ok, false);
+  const e = exported(good()); e.data.extra = 1;
+  assert.equal(Save.parseFile(JSON.stringify(e)).ok, false);
+});
+
+test('missing fields are refused', () => {
+  const d = good(); delete d.tools;
+  assert.equal(Save.validate(d).ok, false);
+});
+
+test('wrong types are refused', () => {
+  const cases = [
+    { chapter: '1' }, { chapter: 1.5 }, { stage: null }, { stage: [7] }, { tools: 'net' }, { tools: { 0: 'net' } },
+    { helped: [1] }, { collectibles: [null] }, { checkpoint: true }, { checkpoint: '1' }, { best: '5' }, { best: NaN }, { best: Infinity },
+  ];
+  for (const c of cases) assert.equal(Save.validate({ ...good(), ...c }).ok, false, JSON.stringify(c));
+});
+
+test('values out of range are refused', () => {
+  for (const c of [{ chapter: 0 }, { chapter: 2 }, { stage: 0 }, { stage: 9 }, { checkpoint: 2 }, { checkpoint: -1 }, { best: -1 }, { best: 10000 }, { best: Number.MAX_SAFE_INTEGER }]) {
+    assert.equal(Save.validate({ ...good(), ...c }).ok, false, JSON.stringify(c));
+  }
+});
+
+test('items must come from the fixed lists, with no repeats', () => {
+  assert.equal(Save.validate({ ...good(), tools: ['bomb'] }).ok, false);
+  assert.equal(Save.validate({ ...good(), tools: ['net', 'net'] }).ok, false);
+  assert.equal(Save.validate({ ...good(), helped: ['stranger'] }).ok, false);
+  assert.equal(Save.validate({ ...good(), collectibles: ['<img src=x onerror=alert(1)>'] }).ok, false);
+  assert.equal(Save.validate({ ...good(), collectibles: Array(1000).fill('sock') }).ok, false);
+});
+
+test('HTML or script text in any field is refused', () => {
+  const evil = '<script>alert(1)</script>';
+  for (const k of ['tools', 'helped', 'collectibles']) assert.equal(Save.validate({ ...good(), [k]: [evil] }).ok, false, k);
+  for (const k of ['chapter', 'stage', 'checkpoint', 'best']) assert.equal(Save.validate({ ...good(), [k]: evil }).ok, false, k);
+});
+
+test('a __proto__ or constructor key cannot pollute anything', () => {
+  const e = exported(good());
+  const text = JSON.stringify(e).replace('"chapter"', '"__proto__": {"polluted": true}, "chapter"');
+  const r = Save.parseFile(text);
+  assert.equal(r.ok, false);
+  assert.equal({}.polluted, undefined);
+  assert.equal(Save.validate(JSON.parse('{"__proto__": {"x": 1}, "constructor": 1}')).ok, false);
+});
+
+test('a valid import returns only the known fields', () => {
+  const r = Save.parseFile(Save.exportText(good()));
+  assert.deepEqual(Object.keys(r.data).sort(), ['best', 'chapter', 'checkpoint', 'collectibles', 'helped', 'stage', 'tools']);
+});
+
+test('an exported save holds game progress only', () => {
+  const out = JSON.parse(Save.exportText(good()));
+  assert.deepEqual(Object.keys(out).sort(), ['checksum', 'data', 'game', 'version']);
+  assert.equal(JSON.stringify(out).includes('@'), false);
+});
+
+test('the checksum changes when progress changes', () => {
+  const a = exported(good()).checksum, b = exported({ ...good(), best: 13 }).checksum;
+  assert.notEqual(a, b);
+});
+
+test('a saved game that fails validation is ignored instead of crashing', () => {
+  global.localStorage = { getItem: () => '{"chapter":"oops"}', setItem() {} };
+  assert.equal(Save.load(), null);
+  global.localStorage = { getItem: () => 'not json', setItem() {} };
+  assert.equal(Save.load(), null);
+  global.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('full'); } };
+  assert.equal(Save.load(), null);
+  assert.equal(Save.write(good()), false);
+  delete global.localStorage;
+});

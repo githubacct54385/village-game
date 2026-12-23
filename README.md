@@ -34,6 +34,12 @@ Esc or P pauses. Red arrows warn you a fish is coming from that side, at least t
 
 Plain HTML, CSS and JavaScript with no build step. Open `index.html` in Chrome or Safari.
 
+## Tests
+
+`npm test` runs the tests with Node 20 or newer (nothing to install). They check that saves export and import safely (bad types, extra fields, huge files, tampering, wrong versions, script text) and that the game code never runs or inserts text it didn't write. They also run on every push and pull request with GitHub Actions.
+
+Changes go through pull requests.
+
 ## Hosting
 
 The game is served by GitHub Pages from the `main` branch (repo Settings → Pages → Deploy from a branch → `main` / root). GitHub Pages needs the repository to be public on a free account.
