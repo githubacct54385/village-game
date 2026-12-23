@@ -9,7 +9,7 @@ const Save = (() => {
   const FIELDS = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
 
   function blank() {
-    return { chapter: 1, stage: 7, tools: [], helped: [], collectibles: [], checkpoint: 0, best: 0 };
+    return { chapter: 1, stage: 1, tools: [], helped: [], collectibles: [], checkpoint: 0, best: 0 };
   }
 
   // FNV-1a checksum. Catches accidental damage, not deliberate tampering.
