@@ -1,4 +1,4 @@
-# The Village Game (working title)
+# Together Tales
 
 A co-op, two-player browser game for a parent and their 6-year-old. Two people share one keyboard and help a cut-off village rebuild its bridges.
 
