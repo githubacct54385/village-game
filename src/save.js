@@ -1,20 +1,31 @@
 // Save system: localStorage plus JSON export/import with strict validation.
 const Save = (() => {
   const KEY = 'villageGame.save';
-  const VERSION = 1;
+  const VERSION = 2;            // 2 added the finished side quests. Version 1 files still load.
+  const OLD_VERSION = 1;
   const MAX_BYTES = 100 * 1024;
   const TOOLS = ['net', 'shovel', 'hook', 'sword', 'lantern'];
   const VILLAGERS = ['fishmonger', 'baker', 'goat'];
   const COLLECTIBLES = ['sock', 'duck', 'potato-rock', 'fishing-hat', 'rolling-pin', 'golden-fish', 'glow-crystal', 'old-compass', 'village-medal', 'slime-crown'];
-  const FIELDS = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
+  const QUESTS = ['lost-things'];
+  const FIELDS_V1 = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
+  const FIELDS = FIELDS_V1.concat(['quests']);
 
   function blank() {
-    return { chapter: 1, stage: 1, tools: [], helped: [], collectibles: [], checkpoint: 0, best: 0 };
+    return { chapter: 1, stage: 1, tools: [], helped: [], collectibles: [], checkpoint: 0, best: 0, quests: [] };
+  }
+
+  // A version 1 save has no finished quests yet. Anything that is not exactly that shape is left alone to fail validation.
+  function upgrade(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
+    const keys = Object.keys(data);
+    if (keys.length === FIELDS_V1.length && FIELDS_V1.every(k => keys.includes(k))) return Object.assign({}, data, { quests: [] });
+    return data;
   }
 
   // FNV-1a checksum. Catches accidental damage, not deliberate tampering.
-  function checksum(data) {
-    const text = JSON.stringify(FIELDS.map(k => data[k]));
+  function checksum(data, fields) {
+    const text = JSON.stringify((fields || FIELDS).map(k => data[k]));
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return h.toString(16);
@@ -34,6 +45,7 @@ const Save = (() => {
     if (!isList(data.tools, TOOLS)) return { ok: false, error: 'Bad tool list.' };
     if (!isList(data.helped, VILLAGERS)) return { ok: false, error: 'Bad villager list.' };
     if (!isList(data.collectibles, COLLECTIBLES)) return { ok: false, error: 'Bad collectibles list.' };
+    if (!isList(data.quests, QUESTS)) return { ok: false, error: 'Bad quest list.' };
     if (!isInt(data.checkpoint, 0, 1)) return { ok: false, error: 'Bad checkpoint.' };
     if (!isInt(data.best, 0, 9999)) return { ok: false, error: 'Bad score.' };
     return { ok: true, data: Object.fromEntries(FIELDS.map(k => [k, data[k]])) };
@@ -44,10 +56,11 @@ const Save = (() => {
     let obj;
     try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'That is not a save file.' }; }
     if (!obj || typeof obj !== 'object' || obj.game !== 'village-game') return { ok: false, error: 'That is not a Village Game save.' };
-    if (obj.version !== VERSION) return { ok: false, error: 'This save is from a different version.' };
-    const v = validate(obj.data);
+    if (obj.version !== VERSION && obj.version !== OLD_VERSION) return { ok: false, error: 'This save is from a different version.' };
+    if (obj.version === OLD_VERSION && obj.data && typeof obj.data === 'object' && 'quests' in obj.data) return { ok: false, error: 'Save has unexpected fields.' };
+    const v = validate(obj.version === OLD_VERSION ? upgrade(obj.data) : obj.data);
     if (!v.ok) return v;
-    if (obj.checksum !== checksum(v.data)) return { ok: false, error: 'This save looks damaged (checksum mismatch).' };
+    if (obj.checksum !== checksum(v.data, obj.version === OLD_VERSION ? FIELDS_V1 : FIELDS)) return { ok: false, error: 'This save looks damaged (checksum mismatch).' };
     return v;
   }
 
@@ -55,7 +68,7 @@ const Save = (() => {
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return null;
-      const v = validate(JSON.parse(raw));
+      const v = validate(upgrade(JSON.parse(raw)));
       return v.ok ? v.data : null;
     } catch (e) { return null; }
   }
@@ -66,7 +79,7 @@ const Save = (() => {
     return JSON.stringify({ game: 'village-game', version: VERSION, data, checksum: checksum(data) }, null, 2);
   }
 
-  return { blank, load, write, validate, parseFile, exportText, TOOLS, COLLECTIBLES };
+  return { blank, load, write, validate, parseFile, exportText, TOOLS, COLLECTIBLES, QUESTS };
 })();
 
 // Lets the tests load this file in Node. Browsers ignore it.

@@ -39,7 +39,7 @@ test('random text, empty text and non-strings are refused', () => {
 test('files from other games or unknown versions are refused', () => {
   const e = exported(good());
   assert.equal(Save.parseFile(JSON.stringify({ ...e, game: 'other' })).ok, false);
-  for (const v of [0, 2, 99, '1', null]) assert.equal(Save.parseFile(JSON.stringify({ ...e, version: v })).ok, false);
+  for (const v of [0, 3, 99, '2', '1', null]) assert.equal(Save.parseFile(JSON.stringify({ ...e, version: v })).ok, false);
   assert.equal(Save.parseFile(JSON.stringify({ game: 'village-game', data: e.data, checksum: e.checksum })).ok, false);
 });
 
@@ -94,7 +94,7 @@ test('a __proto__ or constructor key cannot pollute anything', () => {
 
 test('a valid import returns only the known fields', () => {
   const r = Save.parseFile(Save.exportText(good()));
-  assert.deepEqual(Object.keys(r.data).sort(), ['best', 'chapter', 'checkpoint', 'collectibles', 'helped', 'stage', 'tools']);
+  assert.deepEqual(Object.keys(r.data).sort(), ['best', 'chapter', 'checkpoint', 'collectibles', 'helped', 'quests', 'stage', 'tools']);
 });
 
 test('an exported save holds game progress only', () => {
@@ -117,4 +117,36 @@ test('a saved game that fails validation is ignored instead of crashing', () => 
   assert.equal(Save.load(), null);
   assert.equal(Save.write(good()), false);
   delete global.localStorage;
+});
+
+test('finished side quests are saved, exported and imported', () => {
+  const d = { ...good(), quests: ['lost-things'] };
+  const r = Save.parseFile(Save.exportText(d));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.quests, ['lost-things']);
+});
+
+test('quest list only accepts known quests, once each', () => {
+  for (const q of [['bad'], ['lost-things', 'lost-things'], 'lost-things', [1], [null], ['<script>']]) assert.equal(Save.validate({ ...good(), quests: q }).ok, false, JSON.stringify(q));
+  assert.equal(Save.validate({ ...good(), quests: undefined }).ok, false);
+});
+
+test('old version 1 save files still import, with no quests finished', () => {
+  const { quests, ...v1 } = good();
+  const FIELDS_V1 = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
+  let h = 0x811c9dc5; const text = JSON.stringify(FIELDS_V1.map(k => v1[k]));
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  const old = JSON.stringify({ game: 'village-game', version: 1, data: v1, checksum: h.toString(16) });
+  const r = Save.parseFile(old);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.quests, []);
+  assert.deepEqual(r.data.tools, ['net', 'shovel']);
+  // a version 1 file may not smuggle in a quests field, and a damaged one is still caught
+  assert.equal(Save.parseFile(JSON.stringify({ game: 'village-game', version: 1, data: { ...v1, quests: ['lost-things'] }, checksum: h.toString(16) })).ok, false);
+  assert.equal(Save.parseFile(old.replace('"best":12', '"best":13')).ok, false);
+});
+
+test('the quest list is part of the checksum', () => {
+  const a = exported(good()).checksum, b = exported({ ...good(), quests: ['lost-things'] }).checksum;
+  assert.notEqual(a, b);
 });

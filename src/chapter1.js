@@ -345,17 +345,17 @@ const Chapter1 = (() => {
     start: start(10, 5, 10, 6),
     ents: [
       { t: 'npc', id: 'fm4', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 5, row: 4, cart: false,
-        mark: s => s.inv.collectibles.includes('fishing-hat') && !s.flags.hatBack,
+        mark: s => s.inv.collectibles.includes('fishing-hat') && !s.flags.hatBack && !(s.inv.quests || []).includes('lost-things'),
         talk: s => {
-          if (s.inv.collectibles.includes('fishing-hat') && !s.flags.hatBack) return { lines: ["My grandfather's hat! You found it! I thought it was lost forever.", 'Thank you, friends! The Baker lost something in the storm too.'], done: api => { api.flag('hatBack'); api.toast("Side quest: Grandpa's hat is home!"); if (api.flagged('pinBack')) { api.collect('village-medal'); api.toast('Side quest complete! You got the Village Medal!', 300); } } };
-          if (s.flags.hatBack) return { lines: ['Thank you again for finding my grandfather\'s hat!'] };
+          if (s.inv.collectibles.includes('fishing-hat') && !s.flags.hatBack) return { lines: ["My grandfather's hat! You found it! I thought it was lost forever.", 'Thank you, friends! The Baker lost something in the storm too.'], done: api => { api.flag('hatBack'); api.toast("Side quest: Grandpa's hat is home!"); if (api.flagged('pinBack')) { api.collect('village-medal'); api.questDone('lost-things'); api.toast('Side quest complete! You got the Village Medal!', 300); } } };
+          if (s.flags.hatBack || (s.inv.quests || []).includes('lost-things')) return { lines: ['Thank you again for finding my grandfather\'s hat!'] };
           return { lines: ['The whole village is cheering! Pull the great gate open together, friends!', "Side quest: the storm washed things away. I miss my grandfather's hat. Look for one while you explore!"] };
         } },
       { t: 'npc', id: 'baker2', kind: 'baker', name: 'Baker', col: 6, row: 7, cart: false,
-        mark: s => s.inv.collectibles.includes('rolling-pin') && !s.flags.pinBack,
+        mark: s => s.inv.collectibles.includes('rolling-pin') && !s.flags.pinBack && !(s.inv.quests || []).includes('lost-things'),
         talk: s => {
-          if (s.inv.collectibles.includes('rolling-pin') && !s.flags.pinBack) return { lines: ['My rolling pin! Oh, bless you both! The bread will be perfect now.', 'The Fishmonger is missing something too, you know.'], done: api => { api.flag('pinBack'); api.toast('Side quest: the rolling pin is home!'); if (api.flagged('hatBack')) { api.collect('village-medal'); api.toast('Side quest complete! You got the Village Medal!', 300); } } };
-          if (s.flags.pinBack) return { lines: ['Thank you again for my rolling pin!'] };
+          if (s.inv.collectibles.includes('rolling-pin') && !s.flags.pinBack) return { lines: ['My rolling pin! Oh, bless you both! The bread will be perfect now.', 'The Fishmonger is missing something too, you know.'], done: api => { api.flag('pinBack'); api.toast('Side quest: the rolling pin is home!'); if (api.flagged('hatBack')) { api.collect('village-medal'); api.questDone('lost-things'); api.toast('Side quest complete! You got the Village Medal!', 300); } } };
+          if (s.flags.pinBack || (s.inv.quests || []).includes('lost-things')) return { lines: ['Thank you again for my rolling pin!'] };
           return { lines: ['Bread for everyone! Stand by the gate and both press ACTION at the same time!', 'Side quest: I lost my rolling pin in the storm. Dig and squeeze around for it!'] };
         } },
       { t: 'tug', id: 'gate8', col: 14, rows: [3, 4, 5, 6, 7], at: [[12, 4], [12, 5], [12, 6], [13, 4], [13, 5], [13, 6]] },

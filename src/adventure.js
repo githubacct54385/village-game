@@ -238,6 +238,7 @@ const Adventure = (() => {
       if (!s.inv.tools.includes(tool)) { s.inv.tools.push(tool); if (!testRun) hooks.onGrant('tool', tool); }
       s.gotTools.push(tool);
     },
+    questDone(id) { if (!s.inv.quests.includes(id)) { s.inv.quests.push(id); if (!testRun) hooks.onGrant('quest', id); } },
     helped(who) { if (!s.inv.helped.includes(who)) { s.inv.helped.push(who); if (!testRun) hooks.onGrant('helped', who); } },
     collect(id) {
       if (s.inv.collectibles.includes(id)) return;
@@ -872,13 +873,13 @@ const Adventure = (() => {
       scene.font = '8px monospace';
     }
     if (showMap) {
-      GameMap.draw(scene, { done: Stages.LIST.map(x => x.id).filter(id => id < stageId), current: stageId, quest: stageId >= 8 && !s.inv.collectibles.includes('village-medal'), got: s.inv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length });
+      GameMap.draw(scene, { done: Stages.LIST.map(x => x.id).filter(id => id < stageId), current: stageId, quest: stageId >= 8 && !s.inv.quests.includes('lost-things'), got: s.inv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length });
       scene.font = '7px monospace'; scene.fillStyle = '#5a3a1a'; scene.fillText('Press M or Esc to close the map', 4, 176); scene.font = '8px monospace';
     } else if (paused) {
       box(0, 0, 320, 180, 0.6);
       scene.font = '12px monospace'; centered('PAUSED', 70);
       scene.font = '9px monospace'; centered('Esc or P to keep playing', 90); centered(room.goal(s), 112, '#ffe36e');
-      if (stageId === 8) { const q = (s.inv.collectibles.includes('village-medal') || (s.flags.hatBack && s.flags.pinBack)) ? 'done!' : "hat " + (s.flags.hatBack ? 'back' : 'missing') + ', rolling pin ' + (s.flags.pinBack ? 'back' : 'missing'); centered('Side quest, The Lost Things: ' + q, 130, '#c6a8ff'); }
+      if (stageId === 8) { const q = (s.inv.quests.includes('lost-things') || (s.flags.hatBack && s.flags.pinBack)) ? 'done!' : "hat " + (s.flags.hatBack ? 'back' : 'missing') + ', rolling pin ' + (s.flags.pinBack ? 'back' : 'missing'); centered('Side quest, The Lost Things: ' + q, 130, '#c6a8ff'); }
       centered('M: map', 146, '#fffbe0'); scene.font = '8px monospace';
     }
     if (titleT > 0 && mode === 'play' && !paused) {
@@ -910,7 +911,7 @@ const Adventure = (() => {
     // inv: what the family already owns ({tools, helped, collectibles}). fromCheckpoint starts in the stage's checkpoint room.
     start(id, fromCheckpoint, test, inv) {
       stageId = id; stage = Chapter1.stages[id]; testRun = !!test; KEYS = {}; paused = false; mode = 'play'; showMap = false; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
-      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, planks: 0, carry: false, keys: 0, completePending: false };
+      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, planks: 0, carry: false, keys: 0, completePending: false };
       enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
       titleT = 170; titleText = ['STAGE ' + id, stage.name];
       running = true; acc = 0; lastT = performance.now();

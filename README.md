@@ -68,7 +68,7 @@ Add `?test` to the game's address (`.../village-game/?test`) to get a **Test men
 
 ## Saving
 
-- Progress is saved in your browser automatically at checkpoints.
+- Progress is saved in your browser automatically at checkpoints, and when you finish a side quest.
 - **Export Save** downloads a small JSON file. **Import Save** loads one in another browser, after showing a preview and asking you to confirm.
 - Imported files are checked strictly (known fields only, size limit, version and checksum). The checksum only catches accidental damage, so only import saves from people you trust.
 
