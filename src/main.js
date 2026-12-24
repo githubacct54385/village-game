@@ -21,9 +21,9 @@
     show('menu');
     $('continue').disabled ? $('newgame').focus() : $('continue').focus();
   }
-  const stopAll = () => { Adventure.stop(); Raft.stop(); };
+  const stopAll = () => { Adventure.stop(); Raft.stop(); Sled.stop(); };
   const chapterDone = () => !!(save && (save.stage > 8 || (save.stage === 8 && save.checkpoint === 1)));
-  const allDone = () => !!(save && save.stage === 13 && save.checkpoint === 1);
+  const allDone = () => !!(save && save.stage === 19 && save.checkpoint === 1);
   // replay = playing a stage again from Chapter Select: finishing it goes back there, and progress is not rewound.
   let replay = false;
   function inventory(stageId, test) {
@@ -38,6 +38,7 @@
     replay = !!isReplay;
     show(null); $('game').focus();
     if (stageId === 7) Raft.start(fromCheckpoint, test, inventory(stageId, test));
+    else if (Stages.byId(stageId).sled) Sled.start(stageId, fromCheckpoint, test, inventory(stageId, test));
     else Adventure.start(stageId, fromCheckpoint, test, inventory(stageId, test));
   }
   // Where the story goes after a stage: the next one, or back to Chapter Select when replaying.
@@ -45,7 +46,7 @@
     if (replay) { buildSelect(); show('select'); return; }
     play(save.stage, false, false);
   }
-  function update(fn) { save = fn(save || Save.blank()); save.chapter = save.stage > 8 ? 2 : 1; Save.write(save); }
+  function update(fn) { save = fn(save || Save.blank()); save.chapter = save.stage > 13 ? 3 : save.stage > 8 ? 2 : 1; Save.write(save); }
 
   function buildSelect() {
     const list = $('selectList'); list.textContent = '';
@@ -136,6 +137,10 @@
   Raft.hooks.onExit = toMenu;
   Raft.hooks.onComplete = () => afterStage(7);
 
+  Sled.hooks.onCheckpoint = id => { if (!replay) update(v => Object.assign(v, { stage: id, checkpoint: 1 })); };
+  Sled.hooks.onExit = () => Adventure.hooks.onExit();
+  Sled.hooks.onComplete = id => Adventure.hooks.onComplete(id);
+
   Adventure.hooks.onCheckpoint = id => { if (!replay) update(v => Object.assign(v, { stage: id, checkpoint: 1 })); };
   Adventure.hooks.onCollect = id => update(v => { if (!v.collectibles.includes(id)) v.collectibles.push(id); return v; });
   Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : v.helped; if (!l.includes(id)) l.push(id); return v; });
@@ -145,7 +150,7 @@
   };
   // Finishing Chapter One moves the family on to Chapter Two. Replays never move progress backwards.
   Adventure.hooks.onFinish = id => {
-    if (!replay && save.stage === id) update(v => Object.assign(v, id === 8 ? { stage: 9, checkpoint: 0 } : { checkpoint: 1 }));
+    if (!replay && save.stage === id) update(v => Object.assign(v, id === 8 ? { stage: 9, checkpoint: 0 } : id === 13 ? { stage: 14, checkpoint: 0 } : { checkpoint: 1 }));
     toMenu();
   };
   Adventure.hooks.onExit = () => { if (replay) { buildSelect(); show('select'); } else toMenu(); };
@@ -153,6 +158,7 @@
   $('continue').onclick = () => {
     if (allDone()) { buildSelect(); show('select'); return; }
     if (save && save.stage === 8 && save.checkpoint === 1) update(v => Object.assign(v, { stage: 9, checkpoint: 0 }));   // finished Chapter One in an earlier version
+    if (save && save.stage === 13 && save.checkpoint === 1) update(v => Object.assign(v, { stage: 14, checkpoint: 0 }));   // finished Chapter Two before Chapter Three existed
     const st = Stages.byId(save && save.stage) && Stages.byId(save.stage).ready ? save.stage : Stages.firstPlayable().id;
     play(st, !!(save && save.checkpoint), false);
   };

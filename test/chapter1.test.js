@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Chapter1 = require('../src/chapter1.js');
 require('../src/chapter2.js');   // adds Chapter Two's rooms, so the room checks cover them too
+require('../src/chapter3.js');   // and Chapter Three's
 const Stages = require('../src/stages.js');
 const Save = require('../src/save.js');
 
@@ -13,13 +14,13 @@ const tileOf = (x, y) => [Math.floor(x / TILE), Math.floor((y - OY) / TILE)];
 
 test('every stage with story content is in the stage list and marked ready', () => {
   for (const sid of Object.keys(Chapter1.stages)) assert.equal(Stages.byId(+sid).ready, true, 'stage ' + sid);
-  for (const s of Stages.LIST) if (s.id !== 7) assert.ok(Chapter1.stages[s.id], 'stage ' + s.id + ' has content');
+  for (const s of Stages.LIST) if (s.id !== 7 && !s.sled) assert.ok(Chapter1.stages[s.id], 'stage ' + s.id + ' has content');
 });
 
 test('rooms are 20 by 11 and use only known tiles', () => {
   for (const { r } of rooms) {
     assert.equal(r.grid.length, ROWS, r.id);
-    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,bCVL]+$/, r.id); }
+    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,bCVLf]+$/, r.id); }
   }
 });
 
@@ -88,7 +89,7 @@ test('boss routes are open straight lines, with a warning that lasts over two se
 test('locked doors have a key to find, and blocks have plates and enough of them', () => {
   for (const { r } of rooms) {
     const doors = r.ents.filter(e => e.t === 'door');
-    if (doors.length) assert.ok(r.ents.some(e => e.t === 'mound' && e.key), r.id + ' a key is buried somewhere');
+    if (doors.length) assert.ok(r.ents.some(e => (e.t === 'mound' && e.key) || (e.t === 'npc' && /api\.key\(\)/.test(e.talk))), r.id + ' a key is buried somewhere, or a villager gives one');
     const blocks = r.ents.filter(e => e.t === 'block'), plates = r.ents.filter(e => e.t === 'plate');
     if (blocks.length) assert.ok(blocks.length >= plates.length, r.id + ' enough blocks for the plates');
     for (const b of blocks) assert.ok(['dad', 'any'].includes(b.who));
@@ -146,7 +147,7 @@ test('every collectible is in the save list and has a description', () => {
   for (const id of Save.COLLECTIBLES) assert.ok(Chapter1.COLLECTIBLES[id].name && Chapter1.COLLECTIBLES[id].text, id);
   const placed = new Set();
   for (const { r } of rooms) for (const e of r.ents) if (e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]) placed.add(e.id);
-  placed.add('duck'); placed.add('stone-spoon'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown');   // found by digging and by net, not lying on the ground
+  placed.add('duck'); placed.add('stone-spoon'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown'); placed.add('lonely-mitten'); placed.add('tiny-sled');   // found by digging and by net, not lying on the ground
   assert.deepEqual([...placed].sort(), Save.COLLECTIBLES.slice().sort());
 });
 
@@ -155,10 +156,10 @@ function reach(r, who) {
   const open = (c, row) => {
     if (c < 0 || row < 0 || c >= COLS || row >= ROWS) return false;
     const ch = r.grid[row][c];
-    const covered = e => (e.t === 'build' || e.t === 'freeze' || e.t === 'pillar') && e.tiles.some(([a, b]) => a === c && b === row);
+    const covered = e => (e.t === 'build' || e.t === 'freeze' || e.t === 'pillar' || e.t === 'bridge') && e.tiles.some(([a, b]) => a === c && b === row);
     if (ch === 'V') return r.ents.some(covered);
     if (ch === 'g') return who === 'son';
-    if (ch === 'W') return r.ents.some(e => e.t === 'build' && e.tiles.some(([a, b]) => a === c && b === row));
+    if (ch === 'W') return r.ents.some(covered);
     return !'T#'.includes(ch);
   };
   const [sc, sr] = tileOf(...(who === 'dad' ? r.start.dad : r.start.son).map((v, i) => (i ? v - 3 : v)));
@@ -244,5 +245,5 @@ test('every hidden room can be found, holds a treasure and has an open way back'
     assert.ok(to.ents.some(e => e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]), to.id + ' has a collectible');
     assert.ok(to.ents.some(e => e.t === 'exit' && e.to === 'back' && !e.need), to.id + ' the way back is never locked');
   }
-  assert.equal(n, 3);
+  assert.equal(n, 4);
 });

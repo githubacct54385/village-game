@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-Together Tales is a two-player browser game for a parent and their 6-year-old, played on one keyboard. Read `docs/SPEC.md`, `docs/PLAN.md` and `docs/CHAPTER_TWO.md` (the newer chapter plan; it wins where they differ) before changing gameplay. Keep the game friendly to a first-time gamer.
+Together Tales is a two-player browser game for a parent and their 6-year-old, played on one keyboard. Read `docs/SPEC.md`, `docs/PLAN.md`, `docs/CHAPTER_TWO.md` and `docs/CHAPTER_THREE.md` (the newer chapter plans; they win where they differ) before changing gameplay. Keep the game friendly to a first-time gamer.
 
 ## How we work
 - **Use pull requests.** Never push to `main`. Make a branch, open a pull request, and describe what changed and how you tested it.

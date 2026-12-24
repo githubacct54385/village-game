@@ -297,6 +297,83 @@ function emberArt(ctx, x, y, t, stunned, jump, flash) {
   if (stunned) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 14 + i * 9, yy - 32 - ((t + i * 13) % 24) / 2, 3, 3); bossStars(ctx, x, yy - 36, t); }
 }
 
+// ---------- the frozen tundra ----------
+const SNOW = ['#ffffff', '#e6f2fb', '#aac6de', '#44607e'];
+const FUR = ['#ffffff', '#dfe9f5', '#9fb4cc', OUT];
+const COAL = '#22222a';
+// The face pieces the Yeti took. kind 'nose' (a carrot) or 'eye' (coal or a button).
+const PIECES = {
+  'nose-orange': { kind: 'nose', len: 6, color: '#ff8a2a', name: 'an orange carrot nose' },
+  'nose-long': { kind: 'nose', len: 10, color: '#e86a1a', name: 'a very long carrot nose' },
+  'nose-tiny': { kind: 'nose', len: 3.4, color: '#ffa648', name: 'a teeny tiny carrot nose' },
+  'eye-black': { kind: 'eye', color: COAL, name: 'a black coal eye' },
+  'eye-blue': { kind: 'eye', color: '#2f7fe0', name: 'a blue button eye' },
+  'eye-purple': { kind: 'eye', color: '#9a4ad8', name: 'a purple button eye' },
+};
+function carrotNose(ctx, x, y, len, color) { poly(ctx, [[x, y - 1.5], [x + len + 0.8, y + 0.4], [x, y + 1.8]], OUT); poly(ctx, [[x + 0.3, y - 0.9], [x + len, y + 0.4], [x + 0.3, y + 1.2]], color || '#ff8a2a'); }
+function pieceArt(ctx, id, x, y, big) {
+  const p = PIECES[id], k = big || 1;
+  if (p.kind === 'nose') carrotNose(ctx, x - p.len * k / 2, y, p.len * k, p.color);
+  else { oval(ctx, x, y, 2.6 * k, 2.6 * k, OUT); oval(ctx, x, y, 1.9 * k, 1.9 * k, p.color); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1 * k, y - 1 * k, 0.8 * k, 0.8 * k); }
+}
+// Each villager's clothes, and the face they should have: [left eye, right eye, nose]. `lost` is what the Yeti took.
+const SNOWMEN = {
+  mitten: { scarf: '#e0484a', hat: 'bobble', hatColor: '#e0484a', face: ['eye-black', 'eye-black', 'nose-orange'], lost: 2 },
+  frosty: { scarf: '#2f5d8a', hat: 'sailor', hatColor: '#ffffff', face: ['eye-black', 'eye-black', 'nose-orange'], lost: 0 },
+  pim: { scarf: '#f0c53c', hat: 'beret', hatColor: '#7a3a9a', face: ['eye-blue', 'eye-blue', 'nose-orange'], lost: 1 },
+  moss: { scarf: '#4f9d5a', hat: 'cap', hatColor: '#6b4a2e', face: ['eye-black', 'eye-black', 'nose-long'], lost: 2, bag: true },
+  dot: { scarf: '#e86ab0', hat: 'bow', hatColor: '#e86ab0', face: ['eye-purple', 'eye-purple', 'nose-orange'], lost: 1 },
+  tuck: { scarf: '#5cc8ee', hat: 'bobble', hatColor: '#5cc8ee', face: ['eye-black', 'eye-black', 'nose-tiny'], lost: 2, small: true },
+};
+// whole = true once the missing piece is back.
+function snowmanArt(ctx, x, y, look, whole, t) {
+  const L = SNOWMEN[look], k = L.small ? 0.8 : 1;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  shadow(ctx, 0, 0, 16);
+  sphere(ctx, 0, -6, 7.5, 6.5, SNOW);
+  sphere(ctx, 0, -17, 6, 5.8, SNOW);
+  for (const d of [-1, 1]) poly(ctx, [[d * 6, -10], [d * 11, -15 + Math.sin((t || 0) / 30) * d], [d * 11.5, -14], [d * 6.5, -8.5]], '#5e3a1e');
+  for (const dy of [-8, -4.5]) oval(ctx, 0, dy, 0.9, 0.9, COAL);
+  pill(ctx, -5.5, -13.2, 11, 2.8, 1.2, OUT); pill(ctx, -5, -12.8, 10, 2, 0.9, L.scarf); pill(ctx, 1.5, -12, 2.8, 5.5, 1, L.scarf);
+  [-2.3, 2.3].forEach((dx, i) => { if (whole || L.lost !== i) pieceArt(ctx, L.face[i], dx, -18.5, 0.7); else oval(ctx, dx, -18.5, 1.3, 1.3, '#c2d6ea'); });
+  if (whole || L.lost !== 2) carrotNose(ctx, 0, -16, PIECES[L.face[2]].len * 0.8, PIECES[L.face[2]].color); else oval(ctx, 0, -16, 1.1, 0.9, '#aac6de');
+  ctx.fillStyle = COAL; for (const dx of [-2, -0.6, 0.8, 2.2]) ctx.fillRect(dx - 0.3, -13.9 - Math.abs(dx) * 0.2, 0.8, 0.8);
+  if (L.hat === 'bobble') { pill(ctx, -5, -26, 10, 5, 2.5, OUT); pill(ctx, -4.4, -25.4, 8.8, 3.8, 1.9, L.hatColor); oval(ctx, 0, -27, 2.2, 2.2, '#ffffff'); }
+  else if (L.hat === 'sailor') { pill(ctx, -5.5, -25.5, 11, 4, 1.5, OUT); pill(ctx, -4.9, -24.9, 9.8, 2.8, 1, '#ffffff'); ctx.fillStyle = '#2f5d8a'; ctx.fillRect(-4.9, -23.1, 9.8, 1); }
+  else if (L.hat === 'beret') { oval(ctx, -1, -23.5, 6.5, 2.8, OUT); oval(ctx, -1, -23.7, 5.8, 2.2, L.hatColor); oval(ctx, -1, -26, 0.9, 1.2, L.hatColor); }
+  else if (L.hat === 'cap') { pill(ctx, -4.5, -26, 9, 4.5, 2, OUT); pill(ctx, -4, -25.5, 8, 3.5, 1.6, L.hatColor); pill(ctx, 0, -23, 7, 1.6, 0.7, OUT); }
+  else for (const d of [-1, 1]) { poly(ctx, [[0, -23.5], [d * 5, -27], [d * 5, -21]], OUT); poly(ctx, [[d * 0.5, -23.5], [d * 4.4, -26], [d * 4.4, -22]], L.hatColor); }
+  if (L.bag) { rect(ctx, 4, -9, 6, 6, ['#c58a52', '#9a6234', '#5e3a1e', OUT]); ctx.fillStyle = '#ffffff'; ctx.fillRect(5.5, -8, 3, 2); }
+  ctx.restore();
+}
+// Jingle. dir = 1 faces right. run = step counter.
+function reindeerArt(ctx, x, y, dir, run) {
+  const pal = ['#c79a6a', '#9a6c42', '#5e3a1e', OUT];
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir || 1, 1);
+  shadow(ctx, 0, 0, 20);
+  for (const [lx, ph] of [[-6, 0], [-3, 2], [3, 1], [6, 3]]) { const s = run ? Math.sin(run / 3 + ph * 1.6) * 2 : 0; rect(ctx, lx - 1 + s, -7, 2.4, 7, pal); }
+  sphere(ctx, 0, -10, 9, 5.5, pal);
+  sphere(ctx, 8, -17, 4.6, 4.2, pal);
+  oval(ctx, 11.5, -16, 2.6, 2, '#e8c8a0'); oval(ctx, 13, -16.4, 1.5, 1.4, '#e0484a');
+  oval(ctx, 8.6, -18.4, 0.8, 1, OUT);
+  ctx.strokeStyle = '#6a4424'; ctx.lineWidth = 1.2;
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(7 + d, -20.5); ctx.lineTo(7 + d * 4, -26); ctx.moveTo(7 + d * 2.5, -23.3); ctx.lineTo(7 + d * 6, -24); ctx.stroke(); }
+  pill(ctx, 3, -15, 8, 2.4, 1, '#c8303a'); oval(ctx, 7, -12.4, 1.5, 1.5, '#f0c53c');
+  ctx.restore();
+}
+// The yeti: big, round and fluffy, more silly than scary.
+function yetiArt(ctx, x, y, t, sad) {
+  shadow(ctx, x, y, 24);
+  for (const d of [-1, 1]) { sphere(ctx, x + d * 6, y - 3, 5, 3.5, FUR); sphere(ctx, x + d * 11, y - 13 + Math.sin(t / 20) * d, 4, 7, FUR); }
+  sphere(ctx, x, y - 15, 11, 13, FUR);
+  oval(ctx, x, y - 20, 7, 6, OUT); oval(ctx, x, y - 20, 6.3, 5.3, '#a8c8e8');
+  eyes(ctx, x, y - 21);
+  ctx.fillStyle = OUT; ctx.fillRect(x - 2.5, y - 17 + (sad ? 0.6 : 0), 5, 0.8); if (!sad) { ctx.fillRect(x - 3, y - 17.8, 0.8, 0.8); ctx.fillRect(x + 2.2, y - 17.8, 0.8, 0.8); }
+  for (const d of [-1, 1]) sphere(ctx, x + d * 5, y - 28, 2.4, 2.4, FUR);
+}
+function driftArt(ctx, x, y) { shadow(ctx, x + 8, y + 13, 18); sphere(ctx, x + 5, y + 10, 6.5, 5, SNOW); sphere(ctx, x + 11, y + 10, 6.5, 5, SNOW); sphere(ctx, x + 8, y + 6, 6, 5, SNOW); }
+function snowball(ctx, x, y, r) { sphere(ctx, x, y, r || 3, r || 3, SNOW); }
+
 // ---------- screen furniture ----------
 const INK = 'rgba(19,24,48,0.86)', TRIM = '#c9a45c';
 // A dark, rounded card with a thin gold edge, used for every message on the game screen.

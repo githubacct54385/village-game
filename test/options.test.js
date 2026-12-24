@@ -47,8 +47,8 @@ test('every difficulty gives at least 2 seconds of warning', () => {
   for (const [name, d] of Object.entries(Options.RAFT)) assert.ok(d.warn >= 120, name);
 });
 
-test('stages are numbered 1 to 13 and New Game has somewhere to start', () => {
-  assert.deepEqual(Stages.LIST.map(s => s.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+test('stages are numbered 1 to 19 and New Game has somewhere to start', () => {
+  assert.deepEqual(Stages.LIST.map(s => s.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
   assert.ok(Stages.firstPlayable());
   assert.equal(Stages.byId(7).name, 'Raft Run');
   assert.equal(Stages.byId(99), null);

@@ -21,6 +21,12 @@ const Sound = (() => {
     mountain: { step: 0.26, lead: 'triangle', vol: 0.5,
       tune: [69, 0, 72, 74, 76, 0, 74, 72, 69, 0, 67, 0, 69, 0, 0, 0, 76, 0, 79, 76, 74, 0, 72, 74, 76, 74, 72, 67, 69, 0, 0, 0],
       bass: [45, 0, 52, 0, 45, 0, 52, 0, 43, 0, 50, 0, 45, 0, 52, 0] },
+    tundra: { step: 0.32, lead: 'sine', vol: 0.55,
+      tune: [79, 0, 83, 0, 86, 0, 84, 83, 79, 0, 0, 0, 81, 0, 79, 0, 76, 0, 79, 0, 81, 0, 83, 81, 79, 0, 0, 0, 0, 0, 0, 0],
+      bass: [43, 0, 0, 0, 50, 0, 0, 0, 40, 0, 0, 0, 47, 0, 0, 0, 36, 0, 0, 0, 43, 0, 0, 0, 38, 0, 0, 0, 45, 0, 0, 0] },
+    sleigh: { step: 0.18, lead: 'triangle', vol: 0.45, bells: [1, 0, 1, 1],
+      tune: [76, 76, 76, 0, 76, 76, 76, 0, 76, 79, 72, 74, 76, 0, 0, 0, 77, 77, 77, 77, 77, 76, 76, 0, 79, 79, 77, 74, 72, 0, 0, 0],
+      bass: [48, 0, 55, 0, 48, 0, 55, 0, 41, 0, 53, 0, 43, 0, 55, 0] },
     garden: { step: 0.3, lead: 'sine', vol: 0.6,
       tune: [84, 0, 88, 0, 91, 0, 88, 0, 86, 0, 89, 0, 93, 0, 0, 0],
       bass: [60, 0, 0, 0, 64, 0, 0, 0, 62, 0, 0, 0, 67, 0, 0, 0] },
@@ -57,6 +63,10 @@ const Sound = (() => {
     stepGrass: [[1200, 700, 0.05, 'noise', 0.1]],
     stepStone: [[2600, 1800, 0.035, 'noise', 0.1]],
     stepWood: [[220, 130, 0.05, 'triangle', 0.22]],
+    stepSnow: [[900, 300, 0.08, 'noise', 0.16]],
+    throw: [[700, 1500, 0.12, 'noise', 0.35]],
+    poof: [[900, 150, 0.18, 'noise', 0.5]],
+    whistle: [[900, 1800, 0.28, 'sine', 0.4], [1800, 1200, 0.3, 'sine', 0.35, 0.3]],
   };
 
   let ac = null, fxOut = null, musicOut = null, hiss = null, timer = null, wanted = null, playing = null, step = 0, nextAt = 0;
@@ -109,6 +119,7 @@ const Sound = (() => {
       const m = track.tune[step % track.tune.length], b = track.bass[step % track.bass.length];
       if (m) tone(musicOut, hz(m), hz(m), track.step * 1.7, track.lead, track.vol, nextAt);
       if (b) tone(musicOut, hz(b), hz(b), track.step * 1.5, 'triangle', 0.6, nextAt);
+      if (track.bells && track.bells[step % track.bells.length]) tone(musicOut, 3520, 3480, 0.09, 'square', 0.07, nextAt);
       step++; nextAt += track.step;
     }
   }

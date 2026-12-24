@@ -64,7 +64,7 @@ test('wrong types are refused', () => {
 });
 
 test('values out of range are refused', () => {
-  for (const c of [{ chapter: 0 }, { chapter: 3 }, { stage: 0 }, { stage: 14 }, { checkpoint: 2 }, { checkpoint: -1 }, { best: -1 }, { best: 10000 }, { best: Number.MAX_SAFE_INTEGER }]) {
+  for (const c of [{ chapter: 0 }, { chapter: 4 }, { stage: 0 }, { stage: 20 }, { checkpoint: 2 }, { checkpoint: -1 }, { best: -1 }, { best: 10000 }, { best: Number.MAX_SAFE_INTEGER }]) {
     assert.equal(Save.validate({ ...good(), ...c }).ok, false, JSON.stringify(c));
   }
 });
@@ -149,4 +149,13 @@ test('old version 1 save files still import, with no quests finished', () => {
 test('the quest list is part of the checksum', () => {
   const a = exported(good()).checksum, b = exported({ ...good(), quests: ['lost-things'] }).checksum;
   assert.notEqual(a, b);
+});
+
+test('Chapter Three progress exports and imports', () => {
+  const d = Object.assign(Save.blank(), { chapter: 3, stage: 19, checkpoint: 1, tools: ['hammer', 'boots', 'launcher'], helped: ['mitten', 'frosty', 'pim', 'moss'], collectibles: ['snow-globe', 'lonely-mitten', 'tiny-sled'], quests: ['lost-things', 'pims-face'] });
+  const r = Save.parseFile(Save.exportText(d));
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.data, d);
+  assert.equal(Save.validate({ ...d, stage: 20 }).ok, false);
+  assert.equal(Save.validate({ ...d, chapter: 4 }).ok, false);
 });
