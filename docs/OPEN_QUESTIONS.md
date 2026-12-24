@@ -61,6 +61,15 @@ You played Chapter One in 5 to 7 minutes and asked for more and harder puzzles, 
 - Two new collectibles (7 in all).
 **Q:** what else do games like this have that you want? Ideas: keys and locked doors, push-and-pull blocks, a mini-boss that needs both players, a map, side quests from villagers, ice or conveyor floors, and secret rooms.
 
+## Third round: keys, blocks, mini-bosses, map, side quest
+All built from your list. Checked by script, not by hand.
+- **Locked door and key** (stage 4, new room "The Locked Shed"): the son digs up a key, then ACTION at the door. A compass behind it is a new collectible.
+- **Push and pull blocks** (stage 5, "The Block Hall"): hold ACTION next to a block to grab it (yellow corners and a hint show which blocks), walk to push or pull, let go to drop. The stone block is Dad's; the wooden box is stuck in a corner and must be pulled out. Press R if a block gets stuck.
+- **Mini-bosses** (Slime King in stage 6, Giant Crab on the road in stage 8): the son's bonk makes them dizzy for 5 seconds, then Dad's sword hits (3 hits). Every few seconds they warn with a red circle (almost 3 seconds) and slam; being hit only bounces you away. **Q:** easier or harder? The numbers (3 hits, 5 seconds dizzy, warning length) are easy to change.
+- **Map:** press M in the game, or Map on the main menu. Green stages are done, gold is where you are, "?" marks the side quest.
+- **Side quest, "The Lost Things"** (stage 8): bring the Fishmonger's grandfather's hat (stage 2) and the Baker's rolling pin (stage 3) back, in the same visit to the village, to earn the Village Medal. **Q:** the game does not remember a half-finished quest (the save has no field for it yet). OK, or should the save get a quest field?
+- Collectibles are now 10 (compass, medal, crown are new).
+
 ## Names still open
 - Village name (you said your son should pick). **Q:** any shortlist?
 - Son's name for the credits (it says "[son's name]" for now).

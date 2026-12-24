@@ -5,7 +5,7 @@ const Save = (() => {
   const MAX_BYTES = 100 * 1024;
   const TOOLS = ['net', 'shovel', 'hook', 'sword', 'lantern'];
   const VILLAGERS = ['fishmonger', 'baker', 'goat'];
-  const COLLECTIBLES = ['sock', 'duck', 'potato-rock', 'fishing-hat', 'rolling-pin', 'golden-fish', 'glow-crystal'];
+  const COLLECTIBLES = ['sock', 'duck', 'potato-rock', 'fishing-hat', 'rolling-pin', 'golden-fish', 'glow-crystal', 'old-compass', 'village-medal', 'slime-crown'];
   const FIELDS = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
 
   function blank() {

@@ -33,3 +33,4 @@ small { opacity: 0.8; }
 .collect.missing { opacity: 0.6; }
 .panel h2 { text-shadow: 0 0.08em 0 #1a2e1f, 0 0 0.6em rgba(255, 227, 110, 0.35); letter-spacing: 0.02em; }
 #menu .tag { margin: -0.4em 0 0.8em; opacity: 0.85; font-size: 0.8em; }
+#mapCanvas { width: min(92%, 640px); image-rendering: pixelated; border: 4px solid #8a6a34; border-radius: 8px; }
