@@ -29,6 +29,7 @@ The goal: both players always feel they have something fun to do, and nobody eve
 - **Signature abilities, no tool needed:**
   - **Dad is strong.** He pushes heavy rocks, can boost the son up to high ledges, and holds big plates.
   - **Son is small.** He crawls under low gaps, squeezes through narrow cracks, and can reach spots Dad can't.
+- **Round three (Alexander):** locked doors and keys, push/pull blocks, mini-bosses that need both of you, a map and one side quest. Built in Chapter One: a key to dig up (stage 4), blocks (stage 5), the Slime King (stage 6), a Giant Crab (stage 8), the map (M key and menu), and the side quest "The Lost Things" (stage 8).
 - **Next tool goes to Dad (Alexander, playtest 2).** The son holds the grappling hook. Dad's next tool is still to pick; suggested: the spec's hammer for cracked rocks. Not built yet.
 - **Son gets the fun jobs.** He starts out holding the shovel (and later the grappling hook), so digging up buried treasure is his. Dad starts with the sword for fights. Either can swap.
 - Every puzzle needs both players, and each gets a turn being the hero. When a puzzle needs Dad's strength, the hint shows Dad; when it needs a small gap, the hint shows the son.

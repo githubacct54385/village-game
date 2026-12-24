@@ -118,3 +118,34 @@ function slimeArt(ctx, x, y, t, pal, asleep) {
     ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - 3), Math.round(y - ry - 1), 1, 2); ctx.fillRect(Math.round(x + 2), Math.round(y - ry - 1), 1, 2);
   }
 }
+
+// ---------- mini-bosses ----------
+const CRAB = ['#ffc8a0', '#e8643a', '#9a2f14', OUT];
+function bossStars(ctx, x, y, t) {
+  for (let i = 0; i < 3; i++) { const a = t / 9 + i * 2.1; ctx.fillStyle = '#ffe36e'; ctx.fillRect(Math.round(x + Math.cos(a) * 11), Math.round(y + Math.sin(a) * 3), 2, 2); }
+}
+// The Slime King: a big slime with a crown. stunned = dizzy eyes and stars, jump = how high he is in the air.
+function kingArt(ctx, x, y, t, stunned, jump, flash) {
+  const b = stunned ? 0 : Math.sin(t / 9), rx = 17 + b * 1.2, ry = 12 - b * 1.2, yy = y - jump;
+  shadow(ctx, x, y, 34 - jump * 0.3);
+  sphere(ctx, x, yy - ry, rx, ry, flash ? ['#ffffff', '#ffffff', '#dddddd', OUT] : SLIME_GREEN);
+  rect(ctx, x - 7, yy - ry * 2 - 3, 14, 4, ['#fff2a0', '#f0c53c', '#a8801a', OUT]);
+  for (const dx of [-7, -1, 5]) rect(ctx, x + dx, yy - ry * 2 - 7, 3, 4, ['#fff2a0', '#f0c53c', '#a8801a', OUT]);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x - 8), Math.round(yy - ry - 4), 5, 5); ctx.fillRect(Math.round(x + 3), Math.round(yy - ry - 4), 5, 5);
+  ctx.fillStyle = OUT;
+  if (stunned) { ctx.fillRect(Math.round(x - 8), Math.round(yy - ry - 4), 5, 1); ctx.fillRect(Math.round(x - 6), Math.round(yy - ry - 2), 1, 1); ctx.fillRect(Math.round(x + 3), Math.round(yy - ry - 4), 5, 1); ctx.fillRect(Math.round(x + 5), Math.round(yy - ry - 2), 1, 1); bossStars(ctx, x, yy - ry * 2 - 10, t); }
+  else { ctx.fillRect(Math.round(x - 6), Math.round(yy - ry - 2), 2, 3); ctx.fillRect(Math.round(x + 5), Math.round(yy - ry - 2), 2, 3); ctx.fillRect(Math.round(x - 9), Math.round(yy - ry - 6), 6, 1); ctx.fillRect(Math.round(x + 3), Math.round(yy - ry - 6), 6, 1); }
+}
+// The giant crab: orange shell, two big claws, eyes on stalks.
+function crabArt(ctx, x, y, t, stunned, jump, flash) {
+  const wig = stunned ? 0 : Math.round(Math.sin(t / 6) * 2), yy = y - jump;
+  shadow(ctx, x, y, 36 - jump * 0.3);
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < 3; i++) rect(ctx, x + d * (10 + i * 4) - 1, yy - 3 + (i % 2) * wig, 3, 4, CRAB);
+    sphere(ctx, x + d * 20, yy - 16 + (stunned ? 4 : wig), 7, 6, flash ? ['#ffffff', '#ffffff', '#dddddd', OUT] : CRAB);
+    ctx.fillStyle = OUT; ctx.fillRect(Math.round(x + d * 20 - 1), Math.round(yy - 16), 2, 5);
+  }
+  sphere(ctx, x, yy - 9, 15, 9, flash ? ['#ffffff', '#ffffff', '#dddddd', OUT] : CRAB);
+  for (const d of [-1, 1]) { rect(ctx, x + d * 5 - 1, yy - 25, 2, 6, CRAB); sphere(ctx, x + d * 5, yy - 26, 3, 3, ['#ffffff', '#f0f0f0', '#c0c0c0', OUT]); ctx.fillStyle = OUT; ctx.fillRect(Math.round(x + d * 5), Math.round(yy - 26), stunned ? 2 : 1, stunned ? 1 : 2); }
+  if (stunned) bossStars(ctx, x, yy - 31, t);
+}

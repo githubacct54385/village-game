@@ -1,7 +1,7 @@
 // Menu and screens. The game itself is in adventure.js (stages 1 to 6 and 8) and raft.js (stage 7).
 (() => {
   const $ = id => document.getElementById(id);
-  const screens = ['menu', 'options', 'testmenu', 'select', 'collectibles', 'controls', 'credits', 'import', 'note'];
+  const screens = ['menu', 'options', 'testmenu', 'select', 'collectibles', 'map', 'controls', 'credits', 'import', 'note'];
   // Add ?test to the address to see the test menu. Test runs never touch the saved game.
   const TEST = new URLSearchParams(location.search).has('test');
   let save = Save.load();
@@ -67,6 +67,12 @@
       row.appendChild(name); row.appendChild(text); list.appendChild(row);
     }
   }
+  $('mapBtn').onclick = () => {
+    const cur = save ? save.stage : 1, have = (save && save.collectibles) || [];
+    const done = Stages.LIST.map(x => x.id).filter(id => chapterDone() || id < cur);
+    GameMap.draw($('mapCanvas').getContext('2d'), { done, current: cur, quest: !have.includes('village-medal') && cur >= 8, got: have.length, total: Save.COLLECTIBLES.length });
+    show('map');
+  };
   $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };
 
   function renderDifficulty() {

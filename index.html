@@ -19,6 +19,7 @@
         <button id="continue">Continue</button>
         <button id="newgame">New Game</button>
         <button id="selectBtn" hidden>Chapter Select</button>
+        <button id="mapBtn">Map</button>
         <button id="collectBtn">Collectibles</button>
         <button id="optionsBtn">Options</button>
         <button id="controlsBtn">Controls</button>
@@ -48,6 +49,11 @@
       <h2>Chapter Select</h2>
       <p>Replay any stage. Your progress is never lost.</p>
       <div class="menu" id="selectList"></div>
+      <p><button class="back">Back</button></p>
+    </div>
+    <div id="map" class="panel" hidden>
+      <h2>Map</h2>
+      <canvas id="mapCanvas" width="320" height="180"></canvas>
       <p><button class="back">Back</button></p>
     </div>
     <div id="collectibles" class="panel" hidden>
@@ -92,6 +98,7 @@
 <script src="src/save.js"></script>
 <script src="src/options.js"></script>
 <script src="src/stages.js"></script>
+<script src="src/map.js"></script>
 <script src="src/chapter1.js"></script>
 <script src="src/raft.js"></script>
 <script src="src/adventure.js"></script>
