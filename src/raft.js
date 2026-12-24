@@ -25,6 +25,14 @@ let f = 0, scroll = 0, raft = RAFT_MAX, score = 0, state = 'intro', shake = 0, s
 let running = false, paused = false, usedCheckpoint = false, acc = 0, lastT = 0, banner2 = '', banner2T = 0;
 const hooks = { onCheckpoint() {}, onWin() {}, onComplete() {}, onExit() {} };
 let testRun = false;
+let raftInv = { tools: [], collectibles: [], quests: [] };
+function raftPauseInfo() {
+  return {
+    goal: 'Goal: ride the raft down the river', extra: '',
+    map: { done: [1, 2, 3, 4, 5, 6], current: 7, quest: false, got: raftInv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length },
+    tools: raftInv.tools, keys: 0, collectibles: raftInv.collectibles,
+  };
+}
 
 function reset(fromCheckpoint) {
   usedCheckpoint = !!fromCheckpoint;
@@ -54,8 +62,14 @@ document.addEventListener('keydown', e => {
   if (PREVENT.includes(e.code)) e.preventDefault();
   KEYS[e.code] = true;
   if (e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { paused = !paused; return; }
-  if (paused) return;
+  if (paused) {                                            // the pause menu takes every key while it is open
+    const act = PauseMenu.key(e.code);
+    if (act === 'resume') paused = false;
+    else if (act === 'quit') { paused = false; running = false; hooks.onExit(); }
+    return;
+  }
+  if (e.code === 'Escape' || e.code === 'KeyP') { PauseMenu.open('menu'); paused = true; return; }
+  if (e.code === 'KeyM' && state === 'play') { PauseMenu.open('map'); paused = true; return; }
   const isAct = dadP.act.includes(e.code) || sonP.act.includes(e.code);
   if (state === 'intro') { if (isAct) reset(false); return; }
   if (state === 'over') {
@@ -341,13 +355,6 @@ function drawOver() {
   scene.textAlign = 'left';
 }
 
-function drawPause() {
-  scene.fillStyle = 'rgba(0,0,0,0.6)'; scene.fillRect(0, 0, W, H);
-  scene.fillStyle = '#fffbe0'; scene.textAlign = 'center';
-  scene.font = '12px monospace'; scene.fillText('PAUSED', W / 2, 80);
-  scene.font = '9px monospace'; scene.fillText('Esc or P to keep playing', W / 2, 100);
-  scene.textAlign = 'left';
-}
 function drawWon() {
   scene.fillStyle = 'rgba(0,0,0,0.55)'; scene.fillRect(0, 0, W, H);
   scene.fillStyle = '#fffbe0'; scene.textAlign = 'center';
@@ -365,7 +372,7 @@ function render() {
   if (state === 'intro') drawIntro();
   if (state === 'over') drawOver();
   if (state === 'won') drawWon();
-  if (paused) drawPause();
+  if (paused) PauseMenu.draw(scene, raftPauseInfo());
 }
 
 // Game steps run at a fixed 60 per second, whatever the screen's refresh rate.
@@ -386,8 +393,9 @@ function startLoop() {
 const Raft = {
   hooks,
   // test = true when started from the test menu: nothing is saved.
-  start(fromCheckpoint, test) {
+  start(fromCheckpoint, test, inventory) {
     testRun = !!test;
+    raftInv = inventory || { tools: [], collectibles: [], quests: [] };
     applyDifficulty();
     KEYS = {}; paused = false; lastHalf = !!fromCheckpoint;
     reset(fromCheckpoint);

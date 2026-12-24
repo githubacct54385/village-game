@@ -688,16 +688,30 @@ const Adventure = (() => {
     if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; }
   }
 
+  // What the pause menu shows.
+  function pauseInfo() {
+    const q = stageId === 8 ? (s.inv.quests.includes('lost-things') || (s.flags.hatBack && s.flags.pinBack) ? 'done!' : 'hat ' + (s.flags.hatBack ? 'back' : 'missing') + ', rolling pin ' + (s.flags.pinBack ? 'back' : 'missing')) : '';
+    return {
+      goal: room.goal(s), extra: q ? 'Side quest, The Lost Things: ' + q : '',
+      map: { done: Stages.LIST.map(x => x.id).filter(id => id < stageId), current: stageId, quest: stageId >= 8 && !s.inv.quests.includes('lost-things'), got: s.inv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length },
+      tools: s.inv.tools, keys: s.keys, collectibles: s.inv.collectibles,
+    };
+  }
+
   // ---------------------------------------------------------------- input
   function onKeyDown(e) {
     if (!running) return;
     if (PREVENT.includes(e.code)) e.preventDefault();
     KEYS[e.code] = true;
     if (e.repeat) return;
-    if (showMap && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyM')) { showMap = false; paused = false; return; }
-    if (e.code === 'KeyM' && mode === 'play' && !paused) { showMap = true; paused = true; return; }
-    if (e.code === 'Escape' || e.code === 'KeyP') { paused = !paused; return; }
-    if (paused) return;
+    if (paused) {                                          // the pause menu takes every key while it is open
+      const act = PauseMenu.key(e.code);
+      if (act === 'resume') paused = false;
+      else if (act === 'quit') { paused = false; running = false; hooks.onExit(); }
+      return;
+    }
+    if (e.code === 'Escape' || e.code === 'KeyP') { PauseMenu.open('menu'); paused = true; return; }
+    if (e.code === 'KeyM' && mode === 'play') { PauseMenu.open('map'); paused = true; return; }
     if (e.code === 'KeyR' && mode === 'play' && testRun) { enterRoom(room, true); say('Room reset.', 90); return; }
     const who = players.find(p => p.act.includes(e.code));
     if (!who) return;
@@ -927,16 +941,7 @@ const Adventure = (() => {
       if (doneT > 60) centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION for the menu', 152, '#ffe36e');
       scene.font = '8px monospace';
     }
-    if (showMap) {
-      GameMap.draw(scene, { done: Stages.LIST.map(x => x.id).filter(id => id < stageId), current: stageId, quest: stageId >= 8 && !s.inv.quests.includes('lost-things'), got: s.inv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length });
-      scene.font = '7px monospace'; scene.fillStyle = '#5a3a1a'; scene.fillText('Press M or Esc to close the map', 4, 176); scene.font = '8px monospace';
-    } else if (paused) {
-      box(0, 0, 320, 180, 0.6);
-      scene.font = '12px monospace'; centered('PAUSED', 70);
-      scene.font = '9px monospace'; centered('Esc or P to keep playing', 90); centered(room.goal(s), 112, '#ffe36e');
-      if (stageId === 8) { const q = (s.inv.quests.includes('lost-things') || (s.flags.hatBack && s.flags.pinBack)) ? 'done!' : "hat " + (s.flags.hatBack ? 'back' : 'missing') + ', rolling pin ' + (s.flags.pinBack ? 'back' : 'missing'); centered('Side quest, The Lost Things: ' + q, 130, '#c6a8ff'); }
-      centered('M: map', 146, '#fffbe0'); scene.font = '8px monospace';
-    }
+    if (paused) PauseMenu.draw(scene, pauseInfo());
     if (titleT > 0 && mode === 'play' && !paused) {
       const a = Math.min(1, titleT / 30, (170 - titleT) / 20);
       scene.globalAlpha = a; box(0, 56, 320, 40, 0.7);
@@ -965,7 +970,7 @@ const Adventure = (() => {
     hooks,
     // inv: what the family already owns ({tools, helped, collectibles}). fromCheckpoint starts in the stage's checkpoint room.
     start(id, fromCheckpoint, test, inv) {
-      stageId = id; stage = Chapter1.stages[id]; testRun = !!test; KEYS = {}; paused = false; mode = 'play'; showMap = false; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
+      stageId = id; stage = Chapter1.stages[id]; testRun = !!test; KEYS = {}; paused = false; mode = 'play'; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
       s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, planks: 0, carry: false, keys: 0, completePending: false };
       enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
       titleT = 170; titleText = ['STAGE ' + id, stage.name];
@@ -975,7 +980,7 @@ const Adventure = (() => {
     stop() { running = false; },
     _debug: {
       step(n) { for (let i = 0; i < n; i++) update(); render(); },
-      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast, enemies: rt.enemies.map(e => ({ id: e.id, state: e.state, x: e.x, y: e.y })), zip: players.map(p => !!p.zip), showMap, keys: s.keys, blocks: rt.blocks.map(b => [b.x, b.y]), grab: players.map(p => !!p.grab), boss: rt.boss && { state: rt.boss.state, hp: rt.boss.hp, x: rt.boss.x, y: rt.boss.y, stunT: rt.boss.stunT, tt: rt.boss.tt }, sw: players.map(p => !!p.sw) }),
+      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast, enemies: rt.enemies.map(e => ({ id: e.id, state: e.state, x: e.x, y: e.y })), zip: players.map(p => !!p.zip), paused, menu: PauseMenu.state(), keys: s.keys, blocks: rt.blocks.map(b => [b.x, b.y]), grab: players.map(p => !!p.grab), boss: rt.boss && { state: rt.boss.state, hp: rt.boss.hp, x: rt.boss.x, y: rt.boss.y, stunT: rt.boss.stunT, tt: rt.boss.tt }, sw: players.map(p => !!p.sw) }),
       room(id) { enterRoom(stage.rooms[id], true); },
       killEnemies() { for (const e of rt.enemies) e.state = 'dead'; },
       bossPut(x, y) { rt.boss.x = x; rt.boss.y = y; },

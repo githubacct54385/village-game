@@ -34,7 +34,7 @@
     if (!test && !save) { save = Save.blank(); Save.write(save); }
     replay = !!isReplay;
     show(null); $('game').focus();
-    if (stageId === 7) Raft.start(fromCheckpoint, test);
+    if (stageId === 7) Raft.start(fromCheckpoint, test, inventory(stageId, test));
     else Adventure.start(stageId, fromCheckpoint, test, inventory(stageId, test));
   }
   // Where the story goes after a stage: the next one, or back to Chapter Select when replaying.
