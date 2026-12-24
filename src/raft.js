@@ -1,6 +1,6 @@
 // ---------- world ----------
 const W = 320, H = 180;
-const scene = hiRes(document.getElementById('game'));
+const scene = hiRes(document.getElementById('game'), 320, VIEW.h);
 const BOAT = { x: 116, y: 118, w: 88, h: 34 };
 const CENTER_X = 160, CENTER_Y = 135;
 const RAFT_MAX = 10;
@@ -282,31 +282,8 @@ function drawSwipes() {
   }
 }
 
-// Key hints above each player. They always show how to move and attack,
-// and the attack line lights up and pulses when a fish is close.
-function drawLabels() {
-  scene.font = UI_FONT(7, true);
-  const close = Math.abs(dadP.x - sonP.x) < 44;
-  for (const p of players) {
-    const near = fish.some(fsh => fsh.wait <= 0 && !fsh.knocked && Math.abs(fsh.x - p.x) < REACH_X + 4 && Math.abs(fsh.y - p.y) < REACH_Y);
-    const l1 = 'MOVE: ' + p.label, l2 = 'ATTACK: ' + p.actName;
-    const w = Math.max(scene.measureText(l1).width, scene.measureText(l2).width) + 10;
-    const isDad = p === dadP;
-    // Dad's hint sits to the left of his head and the son's to the right, so they don't cover each other.
-    let x = isDad ? p.x + 14 - w : p.x - 14;
-    x = Math.round(Math.min(W - w - 2, Math.max(2, x)));
-    // If they stand close together, lift Dad's hint above the son's.
-    const y = Math.round(p.y - (isDad ? 54 : 46) - (isDad && close ? 20 : 0));
-    panel(scene, x, y, w, 20, near ? '#ffe36e' : undefined);
-    label(scene, l1, x + 5, y + 8.6, '#fffbe0', 'left');
-    const pulse = near && Math.floor(f / 6) % 2 === 0;
-    label(scene, l2, x + 5, y + 16.8, near ? (pulse ? '#ffffff' : '#ffe36e') : '#ffd34d', 'left');
-    const tx = Math.min(x + w - 4, Math.max(x + 4, p.x));              // little pointer toward the head
-    poly(scene, [[tx - 3, y + 20], [tx + 3, y + 20], [tx, y + 23.5]], near ? '#ffe36e' : TRIM);
-  }
-}
-
 function drawHUD() {
+  scene.save(); scene.translate(0, -VIEW.top - 2);      // up in the strip above the river
   panel(scene, 4, 4, 96, 31);
   scene.font = UI_FONT(6.5, true);
   label(scene, 'RAFT', 9, 13.5, '#fffbe0', 'left');
@@ -322,21 +299,31 @@ function drawHUD() {
   scene.font = UI_FONT(8, true);
   const text = 'fish fended: ' + score, w = scene.measureText(text).width + 14;
   panel(scene, W - 4 - w, 4, w, 15); label(scene, text, W - 4 - w / 2, 14.4);
+  scene.restore();
+}
+
+// Messages and key hints go in the strip under the river, never over the water where the fish come.
+function drawBottom() {
+  if (state !== 'play') return;
   const incoming = fish.find(fsh => fsh.wait > 0);
   let banner = '';
   if (incoming) banner = 'FISH COMING from the ' + (incoming.side < 0 ? 'LEFT' : 'RIGHT') + '! Get ready to attack';
   else if (isRapids()) banner = 'RAPIDS! Fish are faster now';
   if (banner2T > 0) banner = banner2;
-  if (banner) {
-    scene.font = UI_FONT(7.5, true);
-    const bw = scene.measureText(banner).width + 20;
-    panel(scene, W / 2 - bw / 2, 162, bw, 14, incoming ? '#ff6a6a' : undefined); label(scene, banner, W / 2, 171.6, '#ffe36e');
-  }
+  // whoever is on the left of the keyboard is written first
+  const order = players.slice().sort((a, b) => (a.keys.left === 'KeyA' ? 0 : 1) - (b.keys.left === 'KeyA' ? 0 : 1));
+  const name = p => p === dadP ? 'Dad' : 'Son';
+  const near = p => fish.some(fsh => fsh.wait <= 0 && !fsh.knocked && Math.abs(fsh.x - p.x) < REACH_X + 4 && Math.abs(fsh.y - p.y) < REACH_Y);
+  const lines = banner ? [banner, order.map(p => name(p) + ': ATTACK ' + p.actName).join('      ')]
+    : order.map(p => name(p) + ':  MOVE ' + p.label + '    ATTACK ' + p.actName);
+  const close = players.filter(near);
+  if (close.length && !banner) lines.splice(0, 2, close.map(p => name(p) + ', ATTACK now: ' + p.actName).join('      '));
+  messageBar(scene, lines, close.length && Math.floor(f / 6) % 2 === 0 ? '#ffffff' : '#ffe36e', incoming ? '#ff6a6a' : undefined);
 }
 
 // A full-screen message card: [text, y, size, colour]
 function card(rows, top, height) {
-  scene.fillStyle = 'rgba(8,10,30,0.6)'; scene.fillRect(0, 0, W, H);
+  scene.fillStyle = 'rgba(8,10,30,0.6)'; scene.fillRect(0, -VIEW.top, W, VIEW.h);
   panel(scene, 14, top, W - 28, height);
   for (const [text, y, size, color] of rows) { scene.font = UI_FONT(size, size > 9); label(scene, text, W / 2, y, color); }
 }
@@ -363,15 +350,21 @@ function drawWon() {
 }
 
 function render() {
+  scene.save();
+  scene.fillStyle = '#0c1022'; scene.fillRect(0, 0, W, VIEW.h);
+  scene.translate(0, VIEW.top);
+  scene.save(); scene.beginPath(); scene.rect(0, 0, W, H); scene.clip();
   drawWater(); drawRaft(); drawWarnings(); drawFish(); drawSplash();
   for (const p of players) p.sprite(scene, p.x, p.y, { face: { x: p.dx ? Math.sign(p.dx) : 0, y: p.dx ? 0 : p.dy < 0 ? -1 : 1 }, walk: p.dx || p.dy ? f + (p === sonP ? 7 : 0) : 0, t: f });
   drawSwipes();
   Scenery.ambience(scene, RIVER, RIVER_GRID, f);
-  drawLabels(); drawHUD();
+  scene.restore();
+  drawHUD(); drawBottom();
   if (state === 'intro') drawIntro();
   if (state === 'over') drawOver();
   if (state === 'won') drawWon();
   if (paused) PauseMenu.draw(scene, raftPauseInfo());
+  scene.restore();
 }
 const RIVER = { id: 'river', theme: 'village' }, RIVER_GRID = [['.']];
 

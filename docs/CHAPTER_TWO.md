@@ -24,9 +24,13 @@ Fire slimes need the ice hammer and ice slimes need the fire hammer. The son can
 | 13. The Way Home | Cross the crust, melt, freeze, dig, burn, hook, and pull the last gate together. | everything |
 
 ## Big Ember
+- **Fire wave (only Big Ember does this).** He puffs up for about 3 seconds, then a ring of fire rolls across the whole crater, so stepping aside does not work. Dad swings the ICE hammer to raise an ice wall, and both heroes shelter inside it. He cannot be splashed until the wave has passed. Getting caught only bounces you back. He starts with the wave, then takes turns with fireballs.
 - He throws fireballs. A red circle shows where each one lands, almost 3 seconds ahead. Being hit only bounces you back.
 - He is too hot to hit until the son splashes him. He then stays cooled for 7 seconds.
 - On his last hit he throws two fireballs, one at each player.
+
+## Lava to watch out for
+Pools of hot lava sit around the rooms, and lava spouts (stages 9, 11 and 13) bubble for over 2 seconds before they burst. A burst only bounces you back.
 
 ## Nobody gets stuck
 Every change to a room is permanent and only opens the way: smashed, melted and burned walls, frozen lava, the fallen rock and tied ropes. The stone block in stage 11 has a brass bell. Springs never run dry.

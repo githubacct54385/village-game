@@ -202,7 +202,7 @@ const Adventure = (() => {
   }
 
   // ---------------------------------------------------------------- state
-  const scene = hiRes(document.getElementById('game'));
+  const scene = hiRes(document.getElementById('game'), 320, VIEW.h);
   const vignette = (() => {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180;
     const g = c.getContext('2d'), gr = g.createRadialGradient(160, 90, 80, 160, 90, 210);
@@ -259,7 +259,7 @@ const Adventure = (() => {
     rt2.runeIdx = 0; rt2.lit = {}; rt2.ropes = {}; rt2.rangAt = -999;
     rt2.blocks = ents('block').map(b => ({ id: b.id, x: b.col * T + 1, y: OY + b.row * T + 1, w: 14, h: 14, who: b.who || 'any' }));
     const bs = ents('boss')[0];
-    rt2.boss = bs ? { id: bs.id, kind: bs.kind, name: bs.name, hp: bs.hp, max: bs.hp, flag: bs.flag, reward: bs.reward, x0: tileCx(bs.a[0]), y0: OY + bs.a[1] * T + 14, x1: tileCx(bs.b[0]), y1: OY + bs.b[1] * T + 14, x: tileCx(bs.a[0]), y: OY + bs.a[1] * T + 14, u: 0, dir: 1, speed: bs.speed, len: Math.hypot((bs.b[0] - bs.a[0]) * T, (bs.b[1] - bs.a[1]) * T) || 1, state: 'walk', cd: 220, tt: 0, stunT: 0, flash: 0, jump: 0, hitCd: 0, clangAt: -999, n: 0, tx: 0, ty: 0, t: 0 } : null;
+    rt2.boss = bs ? { id: bs.id, kind: bs.kind, name: bs.name, hp: bs.hp, max: bs.hp, flag: bs.flag, reward: bs.reward, x0: tileCx(bs.a[0]), y0: OY + bs.a[1] * T + 14, x1: tileCx(bs.b[0]), y1: OY + bs.b[1] * T + 14, x: tileCx(bs.a[0]), y: OY + bs.a[1] * T + 14, u: 0, dir: 1, speed: bs.speed, len: Math.hypot((bs.b[0] - bs.a[0]) * T, (bs.b[1] - bs.a[1]) * T) || 1, state: 'walk', cd: 220, tt: 0, stunT: 0, flash: 0, jump: 0, hitCd: 0, clangAt: -999, n: 0, turn: 0, r: 0, dome: null, burnt: {}, tx: 0, ty: 0, t: 0 } : null;
     rt2.enemies = ents('slime').map(e => {
       const x0 = tileCx(e.a[0]), y0 = OY + e.a[1] * T + 14, x1 = tileCx(e.b[0]), y1 = OY + e.b[1] * T + 14;
       return { id: e.id, x0, y0, x1, y1, x: x0, y: y0, u: 0, dir: 1, speed: e.speed || 0.3, len: Math.hypot(x1 - x0, y1 - y0) || 1, state: 'live', sleepT: 0, purple: !!e.purple, elem: e.elem || null };
@@ -459,6 +459,7 @@ const Adventure = (() => {
   function hitEmber(p) {
     const bo = rt.boss;
     if (p === sonP) {
+      if (puffing(bo)) { if (f - bo.clangAt > 120) { bo.clangAt = f; say('Too fiery to splash right now! Hide by Dad\'s ice wall.', 160); } return; }
       if (bo.state === 'stun') { if (f - bo.clangAt > 150) { bo.clangAt = f; say('He is cooled off! Dad, ICE hammer, quick!', 150); } return; }
       if (!s.water) { if (f - bo.clangAt > 120) { bo.clangAt = f; say('Too hot! Dig up a spring, then scoop water with the net.', 220); } return; }
       s.water = false; bo.state = 'stun'; bo.stunT = 420; bo.flash = 10; Sound.play('splash'); burst(bo.x, bo.y - 14, '#8fd4ff', 34);
@@ -470,6 +471,29 @@ const Adventure = (() => {
     if (bo.hitCd > 0) return;
     hurtBoss(bo);
     if (bo.state === 'stun') { bo.state = 'walk'; bo.cd = 200; }          // he heats up again: splash him once more
+  }
+  // Big Ember's own move: he puffs up, then a ring of fire rolls across the whole crater. Jumping aside will not
+  // help. Dad plants the ICE hammer to raise an ice wall, and both heroes stand inside it.
+  const puffing = bo => !!bo && (bo.state === 'puff' || bo.state === 'wave');
+  const DOME = 26;
+  const inDome = (p, bo) => !!bo.dome && Math.hypot(p.x - bo.dome[0], p.y - 3 - bo.dome[1]) < DOME;
+  function raiseIce(bo) {
+    if (s.hammer !== 'ice') { Sound.play('clang'); say('The ice wall needs ICE! Switch with ' + dadP.modeName + ', then press ' + dadP.actName + '.', 200); return; }
+    startSwing(dadP, null, 'hammer'); Sound.play('solved'); bo.dome = [dadP.x, dadP.y - 3]; burst(dadP.x, dadP.y - 6, '#bff0ff', 24);
+    say('ICE WALL! Son, get inside with Dad!', 160);
+  }
+  function updateWave(bo) {
+    if (bo.state === 'puff') {
+      if (--bo.tt <= 0) { bo.state = 'wave'; bo.r = 14; bo.burnt = {}; Sound.play('slam'); shake = 14; }
+      return;
+    }
+    bo.r += 2;
+    for (const p of players) {
+      const dx = p.x - bo.x, dy = (p.y - 3) - (bo.y - 8), l = Math.hypot(dx, dy) || 1;
+      if (bo.burnt[p.who] || inDome(p, bo) || Math.abs(l - bo.r) > 6) continue;
+      bo.burnt[p.who] = true; Sound.play('hurt'); p.kb = { vx: dx / l * 2.6, vy: dy / l * 2.6, t: 10 }; p.hurtT = 70; p.grab = null; burst(p.x, p.y - 8, '#ffb020', 14);
+    }
+    if (bo.r > 330) { bo.state = 'walk'; bo.cd = 300; bo.dome = null; }
   }
   const nearSpring = p => ents('spring').some(q => rt.dug[q.id] && Math.abs(p.x - tileCx(q.col)) < 24 && Math.abs(p.y - 3 - tileCy(q.row)) < 22);
   const bossNear = (p, bo) => bo && bo.kind !== 'ember' && bo.state !== 'dead' && Math.abs(bo.x - p.x) < 36 && Math.abs(bo.y - p.y) < 26;
@@ -492,6 +516,7 @@ const Adventure = (() => {
       }
       return;
     }
+    if (puffing(bo)) { updateWave(bo); return; }
     if (bo.state === 'recover') { if (--bo.rec <= 0) { bo.state = 'walk'; bo.cd = 300; } return; }
     bo.u += bo.dir * bo.speed / bo.len;
     if (bo.u >= 1) { bo.u = 1; bo.dir = -1; } else if (bo.u <= 0) { bo.u = 0; bo.dir = 1; }
@@ -500,7 +525,12 @@ const Adventure = (() => {
       const nx = p.x - bo.x, ny = p.y - bo.y, l = Math.hypot(nx, ny) || 1;
       Sound.play('hurt'); p.kb = { vx: nx / l * 2, vy: ny / l * 2, t: 8 }; p.hurtT = 70; p.grab = null;
     }
-    if (--bo.cd <= 0) {                                                  // get ready to slam: a red circle shows for almost 3 seconds
+    if (--bo.cd <= 0) {                                                  // get ready to attack: the warning lasts about 3 seconds
+      if (bo.kind === 'ember' && bo.turn++ % 2 === 0) {                  // every other time, starting with the first: the fire wave
+        Sound.play('warn'); bo.state = 'puff'; bo.tt = 210; bo.dome = null;
+        say('Big Ember is puffing up! Dad: ICE hammer wall (' + dadP.actName + '). Son: get to Dad!', 230);
+        return;
+      }
       const tgt = players[bo.n++ % 2];
       Sound.play('warn'); bo.state = 'telegraph'; bo.tt = 170; bo.tx = tgt.x; bo.ty = tgt.y - 3;
       const other = otherPlayer(tgt);
@@ -552,6 +582,7 @@ const Adventure = (() => {
     p.face = { x: Math.sign(x1 - p.x) || 1, y: 0 };
   }
   function interact(p) {
+    if (p === dadP && rt.boss && rt.boss.kind === 'ember' && puffing(rt.boss) && hasTool('hammer')) { raiseIce(rt.boss); return; }
     if (swingAtEnemy(p)) return;
     if (blockNear(p) && !ents('bell').some(b => nearBell(p, b))) return;
     if (interactInner(p)) return;
@@ -760,6 +791,35 @@ const Adventure = (() => {
     }
   }
 
+  // Lava spouts: quiet, then bubbling (the warning), then a burst that bounces anyone on top of it.
+  const SPOUT = { every: 420, warn: 240, burst: 380 };
+  const spoutTime = g => (f + g.col * 37 + g.row * 61) % SPOUT.every;
+  function updateSpouts() {
+    for (const g of ents('geyser')) {
+      const u = spoutTime(g), x = tileCx(g.col), y = tileCy(g.row);
+      if (u < SPOUT.warn) continue;
+      if (!s.flags.spoutHint && u < SPOUT.burst && players.some(p => Math.hypot(p.x - x, p.y - 3 - y) < 44)) { s.flags.spoutHint = true; say('A lava spout! When it bubbles, step away before it bursts.', 240); }
+      if (u < SPOUT.burst) continue;
+      if (u === SPOUT.burst) burst(x, y - 4, '#ffb020', 10);
+      for (const p of players) if (!p.hurtT && !p.zip && Math.hypot(p.x - x, p.y - 3 - y) < 11) {
+        const nx = p.x - x || 1, ny = p.y - 3 - y, l = Math.hypot(nx, ny) || 1;
+        Sound.play('hurt'); p.kb = { vx: nx / l * 2.2, vy: ny / l * 2.2, t: 8 }; p.hurtT = 70; p.grab = null;
+      }
+    }
+  }
+  function spoutArt(g) {
+    const u = spoutTime(g), x = tileCx(g.col), y = tileCy(g.row);
+    oval(scene, x, y + 1, 7.5, 5, '#3a1c18'); oval(scene, x, y + 1, 5, 3, u >= SPOUT.warn ? '#ff7a20' : '#a83a14');
+    if (u < SPOUT.warn) return;
+    if (u < SPOUT.burst) {
+      scene.strokeStyle = f % 24 < 12 ? '#ff4d4d' : '#ffd34d'; scene.lineWidth = 1; scene.beginPath(); scene.arc(x, y + 1, 10, 0, 6.3); scene.stroke();
+      for (let i = 0; i < 3; i++) { const k = ((f + i * 11) % 30) / 30; oval(scene, x - 3 + i * 3, y + 1 - k * 3, 1 + k * 1.4, 1 + k, '#ffd060'); }
+      return;
+    }
+    glow(scene, x, y - 8, 20, '255,140,30', 0.8);
+    for (let i = 0; i < 4; i++) flame(scene, x + Math.round(Math.sin(f / 3 + i * 2) * 2), y - i * 6, f + i * 7);
+  }
+
   function updateEnemies() {
     for (const e of rt.enemies) {
       if (e.state === 'dead') continue;
@@ -810,7 +870,7 @@ const Adventure = (() => {
     if (sonTried > 0 && f % 2 === 0) sonTried = Math.max(0, sonTried - 1);
     if (sonTried > 25) { say('Too heavy for you! Dad is strong. Dad, push the rock!', 150); sonTried = 0; }
     for (const p of players) updateGrab(p);
-    updateEnemies(); updateBoss();
+    updateEnemies(); updateBoss(); updateSpouts();
     if (hasTool('hook') && !s.flags.hookHint && players.some(p => ents('post').some(po => inTiles(p, po.from)))) { s.flags.hookHint = true; say('A glowing post! Son: press ACTION to throw the grappling hook. The rope stays tied!', 320); }
     if (!hasTool('boots') && !s.flags.bootsHint && players.some(p => [-9, 0, 9].some(dx => (rt.grid[Math.floor((p.y - 3 - OY) / T)] || [])[Math.floor((p.x + dx) / T)] === 'L'))) { s.flags.bootsHint = true; say('Cooled lava! It is too hot to walk on without special boots.', 220); }
     updateGates(); pickups(); checkExits();
@@ -869,38 +929,30 @@ const Adventure = (() => {
     if (cur) out.push(cur); return out;
   }
   const centered = (text, y, color) => label(scene, text, 160, y, color);
-  // A little note that floats above something, saying what a button will do there.
-  function tag(text, cx, y, color) {
-    scene.font = UI_FONT(6.5, true);
-    const w = scene.measureText(text).width + 9, x = Math.min(318 - w, Math.max(2, cx - w / 2));
-    panel(scene, x, y, w, 10.5); label(scene, text, x + w / 2, y + 7.4, color);
-    scene.font = UI_FONT(8);
-  }
-
-  function drawHints() {
-    scene.font = UI_FONT(7, true);
-    const early = roomT < 600;
-    const notes = [];
+  // What to say in the strip under the room, when there is no message. Nothing is ever written over the floor.
+  function prompt() {
+    for (const p of players) if (ents('bell').some(b => nearBell(p, b))) return [p.name + ': press ' + p.actName + ' to put the rocks and blocks back', '#ffe36e'];
+    const held = players.find(p => p.grab);
+    if (held) return [held.name + ' has grabbed it: walk to push or pull, let go to drop it', '#9dffb0'];
     for (const p of players) {
-      const nearTalk = mode === 'play' && ents('npc').some(n => nearNpc(p, n));
-      if (!early && !nearTalk) continue;
-      const l1 = 'MOVE: ' + p.label, l2 = (nearTalk ? 'TALK: ' : 'ACTION: ') + p.actName;
-      notes.push({ p, l1, l2, nearTalk, w: Math.max(scene.measureText(l1).width, scene.measureText(l2).width) + 10 });
+      const b = rt.blocks.find(b => Math.abs(b.x + 7 - p.x) < 24 && Math.abs(b.y + 7 - (p.y - 3)) < 24);
+      if (b) return [b.who === 'dad' && p !== dadP ? 'Dad: hold ' + dadP.actName + ' to grab the stone block' : p.name + ': hold ' + p.actName + ' to grab the block', '#ffe36e'];
     }
-    if (!notes.length) { scene.font = UI_FONT(8); return; }
-    notes.sort((a, b) => a.p.x - b.p.x);
-    const total = notes.reduce((n, b) => n + b.w, 0) + (notes.length - 1) * 4;
-    const mid = notes.reduce((n, b) => n + b.p.x, 0) / notes.length;
-    let x = Math.min(318 - total, Math.max(2, mid - total / 2));
-    const top = Math.min(dadP.y, sonP.y) - 52;
-    const y = top >= 17 ? top : Math.max(dadP.y, sonP.y) + 8;          // no room above: go below their feet
-    for (const b of notes) {
-      panel(scene, x, y, b.w, 20);
-      label(scene, b.l1, x + 5, y + 8.6, '#fffbe0', 'left');
-      label(scene, b.l2, x + 5, y + 16.8, b.nearTalk ? (f % 30 < 15 ? '#ffffff' : '#ffe36e') : '#ffd34d', 'left');
-      x += b.w + 4;
+    return null;
+  }
+  function drawBottom() {
+    const early = roomT < 900, talker = players.find(p => ents('npc').some(n => nearNpc(p, n)));
+    if (toastT > 0) { scene.globalAlpha = Math.min(1, toastT / 14); messageBar(scene, toast); scene.globalAlpha = 1; return; }
+    const note = prompt();
+    if (note) { messageBar(scene, note[0], note[1]); return; }
+    if (early || talker) {
+      const lines = players.slice().sort((a, b) => (a.keys.left === 'KeyA' ? 0 : 1) - (b.keys.left === 'KeyA' ? 0 : 1))
+        .map(p => p.name + ':  MOVE ' + p.label + '    ' + (p === talker ? 'TALK ' : 'ACTION ') + p.actName);
+      messageBar(scene, lines, '#fffbe0');
+      return;
     }
-    scene.font = UI_FONT(8);
+    scene.font = UI_FONT(6);
+    label(scene, 'Esc: pause   M: map' + (testRun ? '   R: reset (test)' : ''), 4, 186, 'rgba(255,255,255,0.75)', 'left');
   }
   function drawDark() {
     const g = darkLayer.getContext('2d');
@@ -924,6 +976,7 @@ const Adventure = (() => {
       g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill();
     }
     scene.drawImage(darkLayer, 0, 0);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (rt.grid[r][c] === 'V') glow(scene, tileCx(c), tileCy(r), 17 + Math.sin(f / 20 + c + r) * 2, '255,110,25', 0.4);
     for (const p of players) glow(scene, p.x, p.y - 8, room.dark * 0.8, p === sonP && hasTool('lantern') ? '255,196,100' : '150,160,255', p === sonP && hasTool('lantern') ? 0.17 : 0.08);
     for (const t of ents('torch')) if (s.flags[t.id]) glow(scene, tileCx(t.col), tileCy(t.row) - 8, 38 + Math.sin(f / 7) * 3, '255,140,40', 0.4);
   }
@@ -960,6 +1013,10 @@ const Adventure = (() => {
 
   function render() {
     scene.save();
+    scene.fillStyle = '#0c1022'; scene.fillRect(0, 0, 320, VIEW.h);
+    scene.translate(0, VIEW.top);                  // the room sits between a strip for the goal and one for messages
+    scene.save();
+    scene.beginPath(); scene.rect(0, 0, 320, 180); scene.clip();
     if (shake && !paused) scene.translate(Math.sin(f * 2.3) * shake / 7, Math.cos(f * 3.1) * shake / 9);
     scene.drawImage(rt.bg, 0, 0, 320, 180);
     Scenery.animate(scene, rt.grid, f);
@@ -995,6 +1052,7 @@ const Adventure = (() => {
     for (const g of ents('gloom')) if (!s.flags[g.id]) gloomArt(scene, g.col * T, OY + g.rows[0] * T, g.rows.length * T, f);
     for (const t of ents('torch')) items.push({ y: OY + t.row * T + 15, draw: () => torchArt(scene, t.col * T, OY + t.row * T, !!s.flags[t.id], f) });
     for (const pl of ents('pillar')) if (!s.flags[pl.id]) items.push({ y: OY + pl.row * T + 15, draw: () => pillarArt(scene, pl.col * T, OY + pl.row * T) });
+    for (const g of ents('geyser')) items.push({ y: OY + g.row * T + 9, draw: () => spoutArt(g) });
     for (const q of ents('spring')) springArt(scene, q.col * T, OY + q.row * T, rt.dug[q.id], f);
     for (const z of ents('freeze')) if (!s.flags[z.id]) for (const [c, r] of z.at) sparkle(scene, tileCx(c) + 6, tileCy(r), f + r * 11);
     for (const l of ents('lever')) { const on = (rt.leverUntil[l.gate] || 0) > f; leverArt(scene, l.col * T, OY + l.row * T, on); if (!on && s.flags.quest3) sparkle(scene, l.col * T + 8, OY + l.row * T + 2, f); }
@@ -1018,10 +1076,6 @@ const Adventure = (() => {
       items.push({ y: b.y + b.h, draw: () => {
         shadow(scene, b.x + 7, b.y + 15, 16);
         blockArt(scene, Math.round(b.x), Math.round(b.y), b.who === 'dad', grabbed, !!nearer, f);
-        if (nearer || grabbed) {                                          // always say how to grab it
-          const txt = grabbed ? 'GRABBED: walk to push or pull' : (b.who === 'dad' && nearer !== dadP ? 'Dad: HOLD ACTION' : 'HOLD ACTION to grab');
-          tag(txt, b.x + 7, b.y - 14, grabbed ? '#9dffb0' : '#ffe36e');
-        }
       } });
     }
     if (rt.boss && rt.boss.state !== 'dead') {
@@ -1038,6 +1092,24 @@ const Adventure = (() => {
           flame(scene, Math.round(bo.x + (mx - bo.x) * e), Math.round(bo.y - 24 + (my - bo.y + 24) * e - Math.sin(e * Math.PI) * 30), f);
         } });
       }
+      if (bo.state === 'puff') items.push({ y: 0, draw: () => {          // he swells and glows before the wave
+        const k = 1 - bo.tt / 210;
+        glow(scene, bo.x, bo.y - 14, 34 + 34 * k, '255,120,20', 0.55 + 0.25 * Math.sin(f / 4));
+        for (let i = 0; i < 12; i++) { const a = i * 0.524 + f / 25, d = 44 - 22 * ((f / 40 + i / 12) % 1); flame(scene, bo.x + Math.cos(a) * d, bo.y - 8 + Math.sin(a) * d * 0.7, f + i * 3); }
+      } });
+      if (bo.state === 'wave') items.push({ y: 998, draw: () => {
+        const n = Math.ceil(bo.r * 6.3 / 11);
+        for (let i = 0; i < n; i++) {
+          const x = bo.x + Math.cos(i / n * 6.283) * bo.r, y = bo.y - 8 + Math.sin(i / n * 6.283) * bo.r;
+          if (x > 18 && x < 302 && y > 20 && y < 160 && !(bo.dome && Math.hypot(x - bo.dome[0], y - bo.dome[1]) < DOME)) flame(scene, x, y, f + i * 5);
+        }
+      } });
+      if (bo.dome && puffing(bo)) items.push({ y: 997, draw: () => {
+        const [x, y] = bo.dome;
+        scene.fillStyle = 'rgba(170,230,255,0.28)'; scene.beginPath(); scene.arc(x, y, DOME, 0, 6.3); scene.fill();
+        scene.strokeStyle = '#e8ffff'; scene.lineWidth = 2; scene.beginPath(); scene.arc(x, y, DOME, 0, 6.3); scene.stroke();
+        for (let i = 0; i < 8; i++) sphere(scene, x + Math.cos(i * 0.785) * DOME, y + Math.sin(i * 0.785) * DOME, 3, 4, ICE);
+      } });
       items.push({ y: bo.y, draw: () => (bo.kind === 'ember' ? emberArt : bo.kind === 'crab' ? crabArt : kingArt)(scene, Math.round(bo.x), Math.round(bo.y), f, stunned, bo.jump, bo.flash > 0 && bo.flash % 4 < 2) });
     }
     ents('post').forEach((po, k) => { if (rt.ropes[k]) items.push({ y: 1, draw: () => {
@@ -1047,9 +1119,6 @@ const Adventure = (() => {
     } }); });
     for (const b of ents('bell')) items.push({ y: OY + b.row * T + 15, draw: () => {
       bellArt(scene, b.col * T, OY + b.row * T, f - rt.rangAt < 60, f);
-      if (players.some(p => nearBell(p, b))) {
-        tag('ACTION: put rocks and blocks back', b.col * T + 8, OY + b.row * T - 17, '#ffe36e');
-      }
     } });
     for (const po of ents('post')) items.push({ y: OY + po.row * T + 14, draw: () => postArt(scene, po.col * T, OY + po.row * T, hasTool('hook') && players.some(p => inTiles(p, po.from)), f) });
     for (const ru of ents('rune')) items.push({ y: OY + ru.row * T + 14, draw: () => runeArt(scene, ru.col * T, OY + ru.row * T, ru.color, !!rt.lit[ru.id] || ents('mural').some(m => rt.latched[m.gate]), f) });
@@ -1095,35 +1164,30 @@ const Adventure = (() => {
     if (room.dark) drawDark();
     if (room.dark) for (const b of bugs) { scene.globalAlpha = 0.5 + 0.5 * Math.sin(f / 14 + b.a * 3); oval(scene, b.x, b.y, 1, 1, b.c); glow(scene, b.x, b.y, 7, '200,255,110', 0.5); scene.globalAlpha = 1; }
     scene.restore();
-    drawHints();
 
-    // objective banner and small reminders
+    // the goal, in its own strip above the room
     scene.font = UI_FONT(7.5, true);
     const goal = room.goal(s), gw = scene.measureText(goal).width + 16;
-    panel(scene, 160 - gw / 2, 3, gw, 13); centered(goal, 12.2, '#ffe36e');
-    scene.font = UI_FONT(6);
-    label(scene, 'Esc: pause   M: map' + (testRun ? '   R: reset (test)' : ''), 4, 177, 'rgba(255,255,255,0.75)', 'left');
+    panel(scene, 160 - gw / 2, -13, gw, 12.5); centered(goal, -4, '#ffe36e');
     scene.font = UI_FONT(7, true);
 
+    // small reminders sit on the back wall, which nobody can walk on
     if (hasTool('hammer')) {                                           // which mood the hammer is in, and the key that changes it
       const fire = s.hammer === 'fire', txt = 'HAMMER: ' + (fire ? 'FIRE' : 'ICE') + ' (' + dadP.modeName + ')';
       const w = scene.measureText(txt).width + 18;
-      panel(scene, 3, 18, w, 12, fire ? '#e8701a' : '#5cc8ee');
-      glow(scene, 9, 24, 8, fire ? '255,140,30' : '130,220,255', 0.8); oval(scene, 9, 24, 2.6, 2.6, fire ? '#ffc040' : '#c8f4ff');
-      label(scene, txt, 15, 26.4, fire ? '#ffc040' : '#a8ecff', 'left');
+      panel(scene, 3, 3, w, 12, fire ? '#e8701a' : '#5cc8ee');
+      glow(scene, 9, 9, 8, fire ? '255,140,30' : '130,220,255', 0.8); oval(scene, 9, 9, 2.6, 2.6, fire ? '#ffc040' : '#c8f4ff');
+      label(scene, txt, 15, 11.4, fire ? '#ffc040' : '#a8ecff', 'left');
     }
-    if (s.keys > 0) { panel(scene, 270, 18, 47, 13); keyArt(scene, 281, 24.5); label(scene, 'x ' + s.keys, 297, 27, '#fffbe0', 'left'); }
+    if (s.keys > 0) { panel(scene, 270, 2, 47, 13); keyArt(scene, 281, 8.5); label(scene, 'x ' + s.keys, 297, 11, '#fffbe0', 'left'); }
     if (rt.boss && rt.boss.state !== 'dead') {
       const bo = rt.boss, w = Math.max(scene.measureText(bo.name).width + bo.max * 10 + 16, 70), x = 160 - w / 2;
-      panel(scene, x, 18, w, 13, bo.state === 'stun' ? '#ffe36e' : '#e0605c');
-      label(scene, bo.name, x + 6, 27, bo.state === 'stun' ? '#ffe36e' : '#ffb0a8', 'left');
-      for (let i = 0; i < bo.max; i++) heart(x + w - 8 - (bo.max - 1 - i) * 10, 24.3, i < bo.hp);
+      panel(scene, x, 2, w, 13, bo.state === 'stun' ? '#ffe36e' : '#e0605c');
+      label(scene, bo.name, x + 6, 11, bo.state === 'stun' ? '#ffe36e' : '#ffb0a8', 'left');
+      for (let i = 0; i < bo.max; i++) heart(x + w - 8 - (bo.max - 1 - i) * 10, 8.3, i < bo.hp);
     }
+    if (mode === 'play') drawBottom();
     scene.font = UI_FONT(7.5);
-    if (toastT > 0 && mode === 'play') {
-      const lines = wrap(toast, 276), h = lines.length * 10 + 8, top = 169 - h;
-      scene.globalAlpha = Math.min(1, toastT / 14); panel(scene, 14, top, 292, h); lines.forEach((t, i) => centered(t, top + 11 + i * 10, '#fffbe0')); scene.globalAlpha = 1;
-    }
     if (mode === 'talk') {
       panel(scene, 8, 112, 304, 63);
       // who is talking, drawn large beside their words
@@ -1137,7 +1201,7 @@ const Adventure = (() => {
       label(scene, 'press ACTION: ' + (line < talk.lines.length - 1 ? 'next \u25b6' : 'got it!'), 304, 170, f % 40 < 20 ? '#ffe36e' : '#c0a850', 'right');
     }
     if (mode === 'complete') {
-      scene.fillStyle = 'rgba(8,10,30,0.7)'; scene.fillRect(0, 0, 320, 180);
+      scene.fillStyle = 'rgba(8,10,30,0.7)'; scene.fillRect(0, -VIEW.top, 320, VIEW.h);
       glow(scene, 160, 50, 120, '255,200,80', 0.3); confetti(); panel(scene, 40, 30, 240, 128);
       scene.font = UI_FONT(12, true); centered('Stage ' + stageId + ' complete!', 50, '#ffe36e');
       scene.font = UI_FONT(9); centered(stage.name, 66);
@@ -1147,7 +1211,7 @@ const Adventure = (() => {
       if (doneT > 60) { scene.font = UI_FONT(8, true); centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', 150, '#ffe36e'); }
     }
     if (mode === 'finish') {
-      scene.fillStyle = 'rgba(8,10,30,0.76)'; scene.fillRect(0, 0, 320, 180);
+      scene.fillStyle = 'rgba(8,10,30,0.76)'; scene.fillRect(0, -VIEW.top, 320, VIEW.h);
       glow(scene, 160, 44, 140, '255,200,80', 0.35); confetti(); panel(scene, 20, 24, 280, 140);
       const fin = stage.finale;
       scene.font = UI_FONT(12, true); centered(fin ? fin.title : 'Chapter One complete!', 44, '#ffe36e');
@@ -1166,15 +1230,16 @@ const Adventure = (() => {
     if (paused) PauseMenu.draw(scene, pauseInfo());
     if (titleT > 0 && mode === 'play' && !paused) {
       const a = Math.max(0, Math.min(1, titleT / 30, (170 - titleT) / 20));
-      scene.globalAlpha = a; panel(scene, 70, 56, 180, 40);
-      scene.font = UI_FONT(7, true); centered('\u2726 ' + titleText[0] + ' \u2726', 70, '#ffd34d');
-      scene.font = UI_FONT(12, true); centered(titleText[1], 87, '#fffbe0');
+      scene.globalAlpha = a; panel(scene, 60, -13, 200, 30);                 // over the goal strip and back wall only
+      scene.font = UI_FONT(7, true); centered('\u2726 ' + titleText[0] + ' \u2726', -3, '#ffd34d');
+      scene.font = UI_FONT(11, true); centered(titleText[1], 11, '#fffbe0');
       scene.font = UI_FONT(8); scene.globalAlpha = 1;
     }
     if (fade > 0 && !paused) {                                         // a new room opens up in a widening circle
       const r = (1 - fade / 24) * 200;
-      scene.fillStyle = '#070a18'; scene.beginPath(); scene.rect(0, 0, 320, 180); scene.arc(160, 90, Math.max(0.1, r), 0, Math.PI * 2, true); scene.fill();
+      scene.fillStyle = '#070a18'; scene.beginPath(); scene.rect(0, -VIEW.top, 320, VIEW.h); scene.arc(160, 90, Math.max(0.1, r), 0, Math.PI * 2, true); scene.fill();
     }
+    scene.restore();
   }
   const portrait = n => FOLK[n.kind] ? folk(n.kind) : n.kind === 'baker' ? baker : fishmonger;
   function heart(x, y, full) {
@@ -1210,7 +1275,7 @@ const Adventure = (() => {
     stop() { running = false; },
     _debug: {
       step(n) { for (let i = 0; i < n; i++) update(); render(); },
-      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), hammer: s.hammer, water: s.water, inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast, enemies: rt.enemies.map(e => ({ id: e.id, state: e.state, x: e.x, y: e.y })), zip: players.map(p => !!p.zip), paused, menu: PauseMenu.state(), keys: s.keys, blocks: rt.blocks.map(b => [b.x, b.y]), grab: players.map(p => !!p.grab), boss: rt.boss && { state: rt.boss.state, hp: rt.boss.hp, x: rt.boss.x, y: rt.boss.y, stunT: rt.boss.stunT, tt: rt.boss.tt }, sw: players.map(p => !!p.sw) }),
+      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), hammer: s.hammer, water: s.water, inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast, enemies: rt.enemies.map(e => ({ id: e.id, state: e.state, x: e.x, y: e.y })), zip: players.map(p => !!p.zip), paused, menu: PauseMenu.state(), keys: s.keys, blocks: rt.blocks.map(b => [b.x, b.y]), grab: players.map(p => !!p.grab), boss: rt.boss && { dome: !!rt.boss.dome, state: rt.boss.state, hp: rt.boss.hp, x: rt.boss.x, y: rt.boss.y, stunT: rt.boss.stunT, tt: rt.boss.tt }, sw: players.map(p => !!p.sw) }),
       room(id) { enterRoom(stage.rooms[id], true); },
       blocked: (who, x, y) => solidsAt({ x: x - 4, y: y - 6, w: 8, h: 6 }, who),
       killEnemies() { for (const e of rt.enemies) e.state = 'dead'; },
