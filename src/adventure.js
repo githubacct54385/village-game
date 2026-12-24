@@ -102,6 +102,9 @@ const Adventure = (() => {
       case 'hook': rect(ctx, x - 7, y - 3, 14, 9, WOOD); rect(ctx, x - 7, y - 5, 14, 3, WOOD_DARK); ctx.fillStyle = '#cfe4f2'; ctx.fillRect(x - 1, y - 9, 2, 6); ctx.fillRect(x - 3, y - 10, 2, 2); ctx.fillRect(x + 1, y - 10, 2, 2); break;
       case 'golden-fish': sphere(ctx, x, y, 6, 3.5, ['#fff5a8', '#f0c53c', '#a8801a', OUT]); sphere(ctx, x - 7, y, 3, 3, ['#fff5a8', '#f0c53c', '#a8801a', OUT]); ctx.fillStyle = OUT; ctx.fillRect(x + 3, y - 1, 1, 1); break;
       case 'glow-crystal': sphere(ctx, x, y, 3.5, 6, ['#e0ffff', '#6adcf0', '#2a8aa8', OUT]); break;
+      case 'bottle-message': rect(ctx, x - 4, y - 4, 8, 11, ['#d8fff0', '#7fd0b0', '#3f8a72', OUT]); rect(ctx, x - 2, y - 8, 4, 4, ['#d8fff0', '#7fd0b0', '#3f8a72', OUT]); ctx.fillStyle = '#fffbe0'; ctx.fillRect(x - 2, y - 2, 4, 6); break;
+      case 'wind-up-frog': sphere(ctx, x, y + 2, 6, 4, LEAF2); sphere(ctx, x - 3, y - 3, 2.5, 2.5, LEAF2); sphere(ctx, x + 3, y - 3, 2.5, 2.5, LEAF2); rect(ctx, x + 5, y - 1, 5, 2, GOLD); break;
+      case 'singing-shell': sphere(ctx, x, y + 1, 6, 5, ['#ffe4ee', '#f4a6c0', '#a8507a', OUT]); ctx.fillStyle = OUT; for (let i = -3; i <= 3; i += 3) ctx.fillRect(x + i, y - 2, 1, 6); break;
       case 'flour': rect(ctx, x - 6, y - 7, 12, 14, ['#ffffff', '#ececec', '#b0b0b0', OUT]); ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 7, 6, 2); break;
       default: sphere(ctx, x, y, 4, 4, GOLD);
     }
@@ -222,13 +225,17 @@ const Adventure = (() => {
     return c;
   })();
   const darkLayer = document.createElement('canvas'); darkLayer.width = 320; darkLayer.height = 180;
-  const dadP = { x: 0, y: 0, sprite: dad, name: 'Dad', who: 'dad', label: 'ARROWS', actName: 'R-SHIFT or /', big: true, keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], moving: 0 };
-  const sonP = { x: 0, y: 0, sprite: son, name: 'Son', who: 'son', label: 'WASD', actName: 'E', big: false, keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], moving: 0 };
+  const dadP = { x: 0, y: 0, sprite: dad, name: 'Dad', who: 'dad', big: true, moving: 0 };
+  const sonP = { x: 0, y: 0, sprite: son, name: 'Son', who: 'son', big: false, moving: 0 };
   const players = [dadP, sonP];
+  // Give each player the keys for their side of the keyboard (the family can swap sides in the menus).
+  const applyControls = () => { for (const p of players) Object.assign(p, Options.controls(p.who)); };
+  applyControls();
   const PREVENT = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash', 'Tab'];
 
   let running = false, paused = false, testRun = false, acc = 0, lastT = 0, f = 0;
   let KEYS = {}, stageId = 1, stage = null, room = null, rt = null, s = null, mode = 'play';
+  let back = null;                 // the room left behind while in a hidden room
   let bugs = [], titleT = 0, titleText = ['', ''], talkNpc = null, talk = null, line = 0, toast = '', toastT = 0, sonTried = 0, roomT = 0, doneT = 0, fade = 0, particles = [], tugAt = { dad: -999, son: -999 }, lastExitMsg = 0;
 
   const say = (text, frames) => { toast = text; toastT = frames || 200; };
@@ -243,13 +250,14 @@ const Adventure = (() => {
     flag(k, v) { s.flags[k] = v === undefined ? true : v; },
     toast: say,
     grant(tool) {
-      if (!s.inv.tools.includes(tool)) { s.inv.tools.push(tool); if (!testRun) hooks.onGrant('tool', tool); }
+      if (!s.inv.tools.includes(tool)) { Sound.play('tool'); s.inv.tools.push(tool); if (!testRun) hooks.onGrant('tool', tool); }
       s.gotTools.push(tool);
     },
     questDone(id) { if (!s.inv.quests.includes(id)) { s.inv.quests.push(id); if (!testRun) hooks.onGrant('quest', id); } },
     helped(who) { if (!s.inv.helped.includes(who)) { s.inv.helped.push(who); if (!testRun) hooks.onGrant('helped', who); } },
     collect(id) {
       if (s.inv.collectibles.includes(id)) return;
+      Sound.play('item');
       s.inv.collectibles.push(id); s.gotItems.push(id);
       if (!testRun) hooks.onCollect(id);
     },
@@ -271,13 +279,32 @@ const Adventure = (() => {
     });
     return rt2;
   }
+  // Stand both players somewhere new, with nothing in their hands.
+  function arrive(dadAt, sonAt, silent) {
+    roomT = 0; sonTried = 0; fade = silent ? 0 : 24; particles = [];
+    for (const p of players) { p.zip = null; p.sw = null; p.kb = null; p.grab = null; p.hurtT = 0; p.face = { x: 1, y: 0 }; }
+    dadP.x = dadAt[0]; dadP.y = dadAt[1]; sonP.x = sonAt[0]; sonP.y = sonAt[1];
+    bugs = Array.from({ length: room.dark ? 7 : 4 }, (_, i) => ({ x: 40 + ((i * 97 + room.id.charCodeAt(0) * 13) % 240), y: 30 + ((i * 53) % 110), a: i * 1.7, c: room.dark ? '#d6ff7a' : ['#ff9ab0', '#ffe36e', '#ffffff', '#c6a8ff'][i % 4] }));
+  }
   function enterRoom(r, silent) {
-    room = r; rt = newRuntime(); roomT = 0; sonTried = 0; fade = silent ? 0 : 24; particles = [];
-    s.gateOpen = {}; s.carry = false; s.planks = s.planks || 0; for (const p of players) { p.zip = null; p.sw = null; p.kb = null; p.grab = null; p.hurtT = 0; p.face = { x: 1, y: 0 }; }
-    dadP.x = r.start.dad[0]; dadP.y = r.start.dad[1]; sonP.x = r.start.son[0]; sonP.y = r.start.son[1];
+    room = r; rt = newRuntime(); back = null;
+    s.gateOpen = {}; s.carry = false; s.planks = s.planks || 0;
     rt.bg = drawBg(r, rt.grid);
-    bugs = Array.from({ length: r.dark ? 7 : 4 }, (_, i) => ({ x: 40 + ((i * 97 + r.id.charCodeAt(0) * 13) % 240), y: 30 + ((i * 53) % 110), a: i * 1.7, c: r.dark ? '#d6ff7a' : ['#ff9ab0', '#ffe36e', '#ffffff', '#c6a8ff'][i % 4] }));
+    arrive(r.start.dad, r.start.son, silent);
     if (r.intro && !silent) say(r.intro, 320);
+  }
+  // A hidden room is a side trip: the room you came from is put aside and comes back exactly as you left it.
+  function enterHidden(door) {
+    const from = { room, rt, gateOpen: s.gateOpen, carry: s.carry, door };
+    enterRoom(stage.rooms[door.to], false);
+    back = from; s.carry = from.carry;
+    titleT = 170; titleText = ['SECRET ROOM', room.name];
+  }
+  function leaveHidden() {
+    const to = back; back = null;
+    room = to.room; rt = to.rt; s.gateOpen = to.gateOpen; s.carry = to.carry;
+    const x = tileCx(to.door.col === 0 ? 2 : COLS - 3);
+    arrive([x, OY + to.door.rows[0] * T + 11], [x, OY + to.door.rows[1] * T + 11], false);
   }
 
   // ---------------------------------------------------------------- collision
@@ -303,6 +330,7 @@ const Adventure = (() => {
     for (const [obj, at] of home) {
       const to = { x: at.col * T + 1, y: OY + at.row * T + 1, w: obj.w, h: obj.h };
       if (players.some(p => overlap(to, feet(p)))) { say('Someone is standing where it belongs. Step aside and ring again!', 200); continue; }
+      Sound.play('bell', 0.3);
       if (obj.x !== to.x || obj.y !== to.y) burst(to.x + 7, to.y + 7, '#fffbe0', 12);
       obj.x = to.x; obj.y = to.y;
     }
@@ -341,7 +369,7 @@ const Adventure = (() => {
       const nr = { x: b.x + dx, y: b.y + dy, w: 14, h: 14 }, pr = feet(p); pr.x += dx; pr.y += dy;
       if (solidsAt(nr, 'rock', false, b) || overlap(nr, feet(otherPlayer(p)))) return;
       if (solidsAt(pr, p.who, false, b)) return;
-      b.x = nr.x; b.y = nr.y; p.x += dx; p.y += dy; p.moving = 6; return;
+      Sound.play('scrape', 0.16); b.x = nr.x; b.y = nr.y; p.x += dx; p.y += dy; p.moving = 6; return;
     }
     const r = feet(p); r.x += dx; r.y += dy;
     const rock = rt.rock;
@@ -353,10 +381,10 @@ const Adventure = (() => {
           if (ents('bell').length && f - (rt.stuckAt || -999) > 600) { rt.stuckAt = f; say('The rock is stuck? Ring the brass bell and it rolls back!', 220); }
           return;
         }
-        rock.x = nr.x; rock.y = nr.y;
+        Sound.play('scrape', 0.16); rock.x = nr.x; rock.y = nr.y;
         for (const pl of ents('plate')) {                // the rock clicks into a plate so it can't overshoot
           const cx = tileCx(pl.col), cy = tileCy(pl.row);
-          if (Math.abs(rock.x + 7 - cx) < 6 && Math.abs(rock.y + 7 - cy) < 6) { rock.x = cx - 7; rock.y = cy - 7; rock.locked = true; }
+          if (Math.abs(rock.x + 7 - cx) < 6 && Math.abs(rock.y + 7 - cy) < 6) { rock.x = cx - 7; rock.y = cy - 7; rock.locked = true; Sound.play('thunk'); }
         }
       } else { sonTried++; return; }                     // the son is too small
     }
@@ -385,7 +413,7 @@ const Adventure = (() => {
           const a = occ[0], b = occ[1];
           open = (a.dad && b.son) || (a.son && b.dad) || occ.every(o => o.rock);
         } else open = occ.some(o => o.rock || o.dad || o.son);
-        if (open && g.latch) { rt.latched[g.id] = true; say(g.mode === 'all' ? 'Both plates! A hidden door slides open!' : g.mode === 'blocks' ? 'Both plates are covered! The door opens!' : 'Click! The gate opens and stays open.', 220); }
+        if (open && g.latch) { Sound.play('solved'); rt.latched[g.id] = true; say(g.mode === 'all' ? 'Both plates! A hidden door slides open!' : g.mode === 'blocks' ? 'Both plates are covered! The door opens!' : 'Click! The gate opens and stays open.', 220); }
       }
       if (!open && (rt.leverUntil[g.id] || 0) > f) open = true;
       const was = s.gateOpen[g.id];
@@ -394,6 +422,7 @@ const Adventure = (() => {
         if ([feet(dadP), feet(sonP), rt.rock].concat(rt.blocks).some(o => o && overlap(o, way))) open = true;
       }
       s.gateOpen[g.id] = open;
+      if (open !== !!was && f > 5) Sound.play('gate', 0.3);
       if (open && !was && !g.latch && f > 5 && !(rt.leverUntil[g.id] > f)) say('The plate is pressed. The gate opens!', 150);
       if (!open && was && f > 5 && !(rt.latched[g.id])) say(rt.leverUntil[g.id] ? 'The door shut. Pull a lever again!' : 'The gate shut again. Something heavy would hold the plate down!', 150);
     }
@@ -411,22 +440,23 @@ const Adventure = (() => {
   const inTiles = (p, z) => { const tx = Math.floor(p.x / T), ty = Math.floor((p.y - 3 - OY) / T); return tx >= z[0] && tx <= z[2] && ty >= z[1] && ty <= z[3]; };
   function startSwing(p, target) {
     if (target) { const dx = target.x - p.x, dy = (target.y - 6) - (p.y - 9), l = Math.hypot(dx, dy) || 1; p.face = { x: dx / l, y: dy / l }; }
+    Sound.play('swing');
     p.sw = { t: 0, dur: 12 };
   }
   // Swipe at slimes: Dad's sword pops them, the son's bonk puts them to sleep for a while.
   function hitBoss(p) {
     const bo = rt.boss;
     if (p === sonP) {
-      if (bo.state === 'stun') { if (f - bo.clangAt > 150) { bo.clangAt = f; say('Dad has the sword! Dad, swing now!', 150); } return; }
-      bo.state = 'stun'; bo.stunT = 300; bo.flash = 10; bo.jump = 0; burst(bo.x, bo.y - 14, '#fffbe0', 14);
+      if (bo.state === 'stun') { if (f - bo.clangAt > 150) { bo.clangAt = f; Sound.play('clang'); say('Dad has the sword! Dad, swing now!', 150); } return; }
+      Sound.play('bonk'); bo.state = 'stun'; bo.stunT = 300; bo.flash = 10; bo.jump = 0; burst(bo.x, bo.y - 14, '#fffbe0', 14);
       if (!s.flags.bossBonk) { s.flags.bossBonk = true; say('BONK! The ' + bo.name + ' is dizzy! Dad, swing your sword now!', 260); }
       return;
     }
-    if (bo.state !== 'stun') { if (f - bo.clangAt > 120) { bo.clangAt = f; say('Clang! Too tough. Son: bonk the ' + bo.name + ' to make it dizzy first!', 220); } return; }
+    if (bo.state !== 'stun') { if (f - bo.clangAt > 120) { bo.clangAt = f; Sound.play('clang'); say('Clang! Too tough. Son: bonk the ' + bo.name + ' to make it dizzy first!', 220); } return; }
     if (bo.hitCd > 0) return;
-    bo.hitCd = 40; bo.hp--; bo.flash = 14; burst(bo.x, bo.y - 14, '#ffd34d', 18);
+    Sound.play('hit'); bo.hitCd = 40; bo.hp--; bo.flash = 14; burst(bo.x, bo.y - 14, '#ffd34d', 18);
     if (bo.hp > 0) { say('Hit! ' + bo.hp + (bo.hp === 1 ? ' more hit' : ' more hits') + '!', 120); return; }
-    bo.state = 'dead'; s.flags[bo.flag] = true; burst(bo.x, bo.y - 14, '#ffe36e', 40);
+    Sound.play('victory'); bo.state = 'dead'; s.flags[bo.flag] = true; burst(bo.x, bo.y - 14, '#ffe36e', 40);
     if (bo.reward) { api.collect(bo.reward); say('You beat the ' + bo.name + '! A shiny crown drops. Walk on to the right!', 300); }
     else say('You beat the ' + bo.name + '! The road is clear. Walk on to the right!', 300);
   }
@@ -439,11 +469,11 @@ const Adventure = (() => {
     if (bo.state === 'telegraph') {
       bo.tt--; bo.jump = bo.tt < 14 ? Math.max(0, bo.tt) * 1.2 : Math.min(14, (170 - bo.tt) * 0.5);
       if (bo.tt <= 0) {                                                  // slam! anyone inside the circle is bounced away
-        bo.jump = 0; bo.state = 'recover'; bo.rec = 70;
+        Sound.play('slam'); bo.jump = 0; bo.state = 'recover'; bo.rec = 70;
         burst(bo.tx, bo.ty, '#fffbe0', 24);
         for (const p of players) if (!p.zip && Math.hypot(p.x - bo.tx, (p.y - 3) - bo.ty) < 26) {
           const nx = p.x - bo.tx, ny = (p.y - 3) - bo.ty, l = Math.hypot(nx, ny) || 1;
-          p.kb = { vx: nx / l * 2.6, vy: ny / l * 2.6, t: 10 }; p.hurtT = 70; p.grab = null;
+          Sound.play('hurt'); p.kb = { vx: nx / l * 2.6, vy: ny / l * 2.6, t: 10 }; p.hurtT = 70; p.grab = null;
         }
       }
       return;
@@ -454,11 +484,11 @@ const Adventure = (() => {
     bo.x = bo.x0 + (bo.x1 - bo.x0) * bo.u; bo.y = bo.y0 + (bo.y1 - bo.y0) * bo.u;
     for (const p of players) if (!p.hurtT && !p.zip && Math.abs(p.x - bo.x) < 20 && Math.abs(p.y - bo.y) < 12) {
       const nx = p.x - bo.x, ny = p.y - bo.y, l = Math.hypot(nx, ny) || 1;
-      p.kb = { vx: nx / l * 2, vy: ny / l * 2, t: 8 }; p.hurtT = 70; p.grab = null;
+      Sound.play('hurt'); p.kb = { vx: nx / l * 2, vy: ny / l * 2, t: 8 }; p.hurtT = 70; p.grab = null;
     }
     if (--bo.cd <= 0) {                                                  // get ready to slam: a red circle shows for almost 3 seconds
       const tgt = players[bo.n++ % 2];
-      bo.state = 'telegraph'; bo.tt = 170; bo.tx = tgt.x; bo.ty = tgt.y - 3;
+      Sound.play('warn'); bo.state = 'telegraph'; bo.tt = 170; bo.tx = tgt.x; bo.ty = tgt.y - 3;
       if (!s.flags.bossWarn) { s.flags.bossWarn = true; say('Look out! A red circle! Step out of it before it lands.', 260); }
     }
   }
@@ -468,8 +498,8 @@ const Adventure = (() => {
     if (!hit.length) return false;
     startSwing(p, hit[0]);
     for (const e of hit) {
-      if (p === dadP) { e.state = 'dead'; burst(e.x, e.y - 6, e.purple ? '#c8a0ff' : '#8fe88f', 18); if (!s.flags.slimePopped) { s.flags.slimePopped = true; say('Pop! Dad\'s sword beat the slime. Son: bonk them to make them sleep!', 220); } }
-      else { e.state = 'sleep'; e.sleepT = 360; burst(e.x, e.y - 6, '#fffbe0', 8); if (!s.flags.slimeSleep) { s.flags.slimeSleep = true; say('Bonk! Zzz... the slime fell asleep for a while.', 200); } }
+      if (p === dadP) { Sound.play('pop'); e.state = 'dead'; burst(e.x, e.y - 6, e.purple ? '#c8a0ff' : '#8fe88f', 18); if (!s.flags.slimePopped) { s.flags.slimePopped = true; say('Pop! Dad\'s sword beat the slime. Son: bonk them to make them sleep!', 220); } }
+      else { Sound.play('bonk'); e.state = 'sleep'; e.sleepT = 360; burst(e.x, e.y - 6, '#fffbe0', 8); if (!s.flags.slimeSleep) { s.flags.slimeSleep = true; say('Bonk! Zzz... the slime fell asleep for a while.', 200); } }
     }
     return true;
   }
@@ -487,7 +517,7 @@ const Adventure = (() => {
       if (Math.abs(dy) < 11 && Math.abs(dx) < 21) axis = 'x'; else if (Math.abs(dx) < 11 && Math.abs(dy) < 21) axis = 'y';
       if (!axis) continue;
       if (b.who === 'dad' && p !== dadP) { if (f - (p.heavyMsg || -999) > 180) { p.heavyMsg = f; say('Too heavy for you! Dad can grab the stone block.', 200); } return; }
-      p.grab = { b, axis, sign: Math.sign(axis === 'x' ? dx : dy) };
+      Sound.play('click'); p.grab = { b, axis, sign: Math.sign(axis === 'x' ? dx : dy) };
       p.face = axis === 'x' ? { x: p.grab.sign, y: 0 } : { x: 0, y: p.grab.sign };
       if (!s.flags.grabHint) { s.flags.grabHint = true; say('Holding on! Walk toward the block to PUSH, away to PULL. Let go of ACTION to drop it.', 300); }
       return;
@@ -495,7 +525,7 @@ const Adventure = (() => {
   }
   function startZip(p, po, k, to) {
     const x1 = tileCx(to[0]) + (p === dadP ? -2 : 2);
-    p.zip = { x0: p.x, y0: p.y, x1, y1: OY + to[1] * T + 14, t: 0, dur: 22, post: po, k, far: to === po.land };
+    Sound.play('hook'); p.zip = { x0: p.x, y0: p.y, x1, y1: OY + to[1] * T + 14, t: 0, dur: 22, post: po, k, far: to === po.land };
     p.face = { x: Math.sign(x1 - p.x) || 1, y: 0 };
   }
   function interact(p) {
@@ -507,20 +537,20 @@ const Adventure = (() => {
   function interactInner(p) {
     // 1. villagers
     for (const n of ents('npc')) if (nearNpc(p, n)) {
-      const t = n.talk(s); talkNpc = n; talk = t; line = 0; mode = 'talk'; return true;
+      Sound.play('talk'); const t = n.talk(s); talkNpc = n; talk = t; line = 0; mode = 'talk'; return true;
     }
     // 1b. the bell that puts rocks and blocks back
     for (const b of ents('bell')) if (nearBell(p, b)) { say('DING! The rocks and blocks are back where they started. Try again!', 220); ringBell(); return true; }
     // 2. levers
     for (const l of ents('lever')) if (Math.abs(p.x - tileCx(l.col)) < 20 && Math.abs(p.y - 3 - tileCy(l.row)) < 20) {
       if (!s.flags.quest3) { say('Talk to the Baker first!', 120); return true; }
-      rt.leverUntil[l.gate] = f + l.secs * 60; l.pulled = f;
+      Sound.play('click'); rt.leverUntil[l.gate] = f + l.secs * 60; l.pulled = f;
       say('Clunk! The door opens for ' + l.secs + ' seconds. Run!', 200); return true;
     }
     // 3. planks
     for (const pile of ents('pile')) if (!rt.pileTaken && Math.abs(p.x - tileCx(pile.col)) < 24 && Math.abs(p.y - 3 - tileCy(pile.row)) < 22) {
       if (p !== dadP) { say('Too heavy for you! Dad is strong. Dad, pick up the planks!', 200); return true; }
-      rt.pileTaken = true; s.carry = true; say('Dad is carrying the planks! Walk to the river bank and press ACTION.', 260); return true;
+      Sound.play('thunk'); rt.pileTaken = true; s.carry = true; say('Dad is carrying the planks! Walk to the river bank and press ACTION.', 260); return true;
     }
     // 4. build spots
     for (const b of ents('build')) if (!s.flags[b.id] && near(p, b.at, 26, 22)) {
@@ -532,7 +562,7 @@ const Adventure = (() => {
         const need = +b.need.split(':')[1];
         if ((s.planks || 0) < need) { say('You need ' + need + ' planks. Scoop up the floating crates!', 200); return true; }
       }
-      for (const [c, r] of b.tiles) rt.grid[r][c] = 'b';
+      Sound.play('solved'); for (const [c, r] of b.tiles) rt.grid[r][c] = 'b';
       rt.bg = drawBg(room, rt.grid); s.flags[b.id] = true;
       burst(p.x, p.y - 8, '#c58a52', 16); say('You built the bridge! Now cross it.', 260); return true;
     }
@@ -541,7 +571,7 @@ const Adventure = (() => {
       const q = crateXY(c);
       if (Math.abs(p.x - q.x) < 36 && Math.abs(p.y - 3 - q.y) < 24) {
         if (!hasTool('net')) { say('You need a net to scoop that up!', 150); return true; }
-        rt.scooped[c.id || c.phase] = true; s.planks = (s.planks || 0) + 1; burst(q.x, q.y, '#c58a52', 12);
+        Sound.play('splash'); rt.scooped[c.id || c.phase] = true; s.planks = (s.planks || 0) + 1; burst(q.x, q.y, '#c58a52', 12);
         say('Scooped a crate! Planks: ' + s.planks + ' of 3' + (s.planks >= 3 ? '. Now build the bridge at the water edge!' : ''), 220);
         if (c.hat) { api.collect('fishing-hat'); say('Scooped a crate, and an old fishing hat was inside! Planks: ' + s.planks + ' of 3', 260); }
         return true;
@@ -550,10 +580,10 @@ const Adventure = (() => {
     // 6. dirt mounds (the son digs)
     for (const m of ents('mound')) if (!rt.dug[m.id] && Math.abs(p.x - tileCx(m.col)) < 20 && Math.abs(p.y - 3 - tileCy(m.row)) < 20) {
       if (!hasTool('shovel')) { say('If only we had a shovel...', 150); return true; }
-      if (p !== sonP) { say('Let the little one dig! Son: press E.', 200); return true; }
-      rt.dug[m.id] = true; burst(tileCx(m.col), tileCy(m.row), '#c99a6a', 16);
+      if (p !== sonP) { say('Let the little one dig! Son: press ' + sonP.actName + '.', 200); return true; }
+      Sound.play('dig'); rt.dug[m.id] = true; burst(tileCx(m.col), tileCy(m.row), '#c99a6a', 16);
       if (m.key) {
-        if (!s.flags['key_' + m.id]) { s.flags['key_' + m.id] = true; s.keys = (s.keys || 0) + 1; say('Son dug up a rusty key! Take it to the locked door.', 280); }
+        if (!s.flags['key_' + m.id]) { s.flags['key_' + m.id] = true; s.keys = (s.keys || 0) + 1; Sound.play('item'); say('Son dug up a rusty key! Take it to the locked door.', 280); }
         else say('Just an empty hole. The key is already found.', 150);
         return true;
       }
@@ -565,18 +595,25 @@ const Adventure = (() => {
     for (const tg of ents('tug')) if (!s.flags[tg.id] && near(p, tg.at, 26, 22)) {
       tugAt[p.who] = f;
       if (Math.abs(tugAt.dad - tugAt.son) <= 90 && near(dadP, tg.at, 26, 22) && near(sonP, tg.at, 26, 22)) {
-        s.flags[tg.id] = true; burst(tileCx(tg.col), tileCy(5), '#ffe36e', 24); say('HEAVE! The village gate swings open!', 260);
-      } else say('Heave! ...now your partner needs to pull too!', 150);
+        Sound.play('gate'); Sound.play('solved'); s.flags[tg.id] = true; burst(tileCx(tg.col), tileCy(5), '#ffe36e', 24); say('HEAVE! The village gate swings open!', 260);
+      } else { Sound.play('thunk', 0.3); say('Heave! ...now your partner needs to pull too!', 150); }
       return true;
     }
       // 7b. locked doors need a key
     for (const d of ents('door')) if (!s.flags[d.id] && Math.abs(p.x - tileCx(d.col)) < 26 && p.y - 3 > OY + d.rows[0] * T - 10 && p.y - 3 < OY + (d.rows[d.rows.length - 1] + 1) * T + 10) {
-      if ((s.keys || 0) < 1) { say('Locked! You need a key. Keys are hidden around here.', 200); return true; }
-      s.keys--; s.flags[d.id] = true; burst(tileCx(d.col), OY + d.rows[1 % d.rows.length] * T + 8, '#ffe36e', 24); say('Click! The key turned and the door swings open!', 240); return true;
+      if ((s.keys || 0) < 1) { Sound.play('locked', 0.5); say('Locked! You need a key. Keys are hidden around here.', 200); return true; }
+      Sound.play('gate'); Sound.play('click'); s.keys--; s.flags[d.id] = true; burst(tileCx(d.col), OY + d.rows[1 % d.rows.length] * T + 8, '#ffe36e', 24); say('Click! The key turned and the door swings open!', 240); return true;
     }
     // 8. loose stones: swipe to find the hidden switch
     for (const sec of ents('secret')) if (!s.flags[sec.id] && near(p, [[sec.col, sec.row]], 22, 20)) {
-      s.flags[sec.id] = true; burst(tileCx(sec.col), tileCy(sec.row), '#ffe36e', 22); say(sec.msg, 260); return true;
+      Sound.play('secret'); s.flags[sec.id] = true; burst(tileCx(sec.col), tileCy(sec.row), '#ffe36e', 22); say(sec.msg, 260); return true;
+    }
+    // 8b. a suspicious spot on the edge of the room: swipe it to open a hidden room
+    for (const h of ents('hidden')) if (!s.flags[h.id] && Math.abs(p.x - tileCx(h.col)) < 26 && p.y - 3 > OY + h.rows[0] * T - 8 && p.y - 3 < OY + (h.rows[1] + 1) * T + 8) {
+      s.flags[h.id] = true;
+      for (const r of h.rows) rt.grid[r][h.col] = room.grid[1][1] === ',' || room.grid[0][0] === '#' ? ',' : '.';
+      rt.bg = drawBg(room, rt.grid); Sound.play('secret');
+      burst(tileCx(h.col), OY + h.rows[0] * T + 16, '#ffe36e', 28); say(h.msg, 280); return true;
     }
     // 9. grappling hook posts. The son throws the hook. The rope then stays tied, so both can cross it, both ways.
     const posts = ents('post');
@@ -594,10 +631,10 @@ const Adventure = (() => {
       const mu = ents('mural')[0];
       if (rt.latched[mu.gate]) { say('The stone door is already open!', 120); return true; }
       if (ru.color === mu.order[rt.runeIdx]) {
-        rt.runeIdx++; rt.lit[ru.id] = true; burst(tileCx(ru.col), tileCy(ru.row), '#ffe36e', 14);
+        Sound.play(rt.runeIdx + 1 >= mu.order.length ? 'solved' : 'right'); rt.runeIdx++; rt.lit[ru.id] = true; burst(tileCx(ru.col), tileCy(ru.row), '#ffe36e', 14);
         if (rt.runeIdx >= mu.order.length) { rt.latched[mu.gate] = true; say('All the runes glow! A stone door slides open!', 240); }
         else say('Ding! Right colour. Now the next one in the picture.', 160);
-      } else { rt.runeIdx = 0; rt.lit = {}; say('Bonk! Wrong order. The runes went dark. Look at the picture and try again.', 220); }
+      } else { Sound.play('wrong'); rt.runeIdx = 0; rt.lit = {}; say('Bonk! Wrong order. The runes went dark. Look at the picture and try again.', 220); }
       return true;
     }
     return false;
@@ -610,7 +647,7 @@ const Adventure = (() => {
       for (const p of players) if (Math.abs(p.x - cx) < 10 && Math.abs(p.y - 4 - cy) < 10) {
         rt.taken[k.id] = true; burst(cx, cy, '#ffe36e', 14);
         if (k.tool) { api.grant(k.tool); say(k.msg, 320); }
-        else if (k.flag) { s.flags[k.flag] = true; say('You got ' + k.label + '! Take it back to the Baker.', 260); }
+        else if (k.flag) { Sound.play('item'); s.flags[k.flag] = true; say('You got ' + k.label + '! Take it back to the Baker.', 260); }
         else { api.collect(k.id); say('Found: ' + Chapter1.COLLECTIBLES[k.id].name + '!', 260); }
         break;
       }
@@ -624,6 +661,7 @@ const Adventure = (() => {
       if (!a && !b) continue;
       if (e.need && !e.need(s)) { if (f - lastExitMsg > 150) { say(e.msg, 140); lastExitMsg = f; } continue; }
       if (a && b) {
+        if (e.to === 'back') { leaveHidden(); return; }
         if (e.to === 'done') { s.completePending = true; return; }
         if (e.to === 'finish') { mode = 'finish'; doneT = 0; return; }
         const next = stage.rooms[e.to];
@@ -632,6 +670,12 @@ const Adventure = (() => {
         return;
       }
       if (f % 120 === 0) say('Wait for your partner at the edge!', 100);
+    }
+    for (const h of ents('hidden')) {                  // an opened secret way: both walk into it
+      if (!s.flags[h.id]) continue;
+      const z = [h.col, h.rows[0], h.col, h.rows[1]], a = inTiles(dadP, z), b = inTiles(sonP, z);
+      if (a && b) { enterHidden(h); return; }
+      if ((a || b) && f % 120 === 0) say('Wait for your partner, then explore together!', 100);
     }
   }
 
@@ -660,10 +704,12 @@ const Adventure = (() => {
     for (const q of particles) { q.x += q.vx; q.y += q.vy; q.vy += 0.04; q.t--; }
     particles = particles.filter(q => q.t > 0);
     if (mode === 'complete' || mode === 'finish') doneT++;
+    if (doneT === 1) Sound.play('victory', 2);
+    Sound.music(room.music || (rt.boss && rt.boss.state !== 'dead' ? 'boss' : (room.dark ? 'cave' : 'village')));
     if (mode !== 'play') return;
 
     for (const p of players) {
-      if (p.zip) { const z = p.zip, e = ++z.t / z.dur; p.x = z.x0 + (z.x1 - z.x0) * e; p.y = z.y0 + (z.y1 - z.y0) * e - Math.sin(e * Math.PI) * 6; if (z.t >= z.dur) { p.x = z.x1; p.y = z.y1; p.zip = null; burst(p.x, p.y, '#cfe4f2', 8);
+      if (p.zip) { const z = p.zip, e = ++z.t / z.dur; p.x = z.x0 + (z.x1 - z.x0) * e; p.y = z.y0 + (z.y1 - z.y0) * e - Math.sin(e * Math.PI) * 6; if (z.t >= z.dur) { p.x = z.x1; p.y = z.y1; p.zip = null; Sound.play('thunk'); burst(p.x, p.y, '#cfe4f2', 8);
         if (z.far && !rt.ropes[z.k]) { rt.ropes[z.k] = true; say('The rope is tied! Press ACTION at either end to cross, both of you.', 320); } } continue; }
       if (p.sw && ++p.sw.t >= p.sw.dur) p.sw = null;
       if (p.hurtT > 0) p.hurtT--;
@@ -676,6 +722,7 @@ const Adventure = (() => {
       if (KEYS[p.keys.down]) dy += sp;
       if (dx) move(p, dx, 0);
       if (dy) move(p, 0, dy);
+      if ((dx || dy) && p.moving > 0 && (f + (p === sonP ? 9 : 0)) % 18 === 0) Sound.play(rt.grid[Math.floor((p.y - 3 - OY) / T)][Math.floor(p.x / T)] === 'b' ? 'stepWood' : (room.dark ? 'stepStone' : 'stepGrass'));
       if (p.moving > 0) { p.moving--; if (f % 9 === 0) particles.push({ x: p.x + (Math.random() * 4 - 2), y: p.y - 1, vx: 0, vy: -0.1, t: 14, c: room.dark ? '#5a5a70' : '#b8d89a' }); }
     }
     if (sonTried > 0 && f % 2 === 0) sonTried = Math.max(0, sonTried - 1);
@@ -706,7 +753,7 @@ const Adventure = (() => {
     if (e.repeat) return;
     if (paused) {                                          // the pause menu takes every key while it is open
       const act = PauseMenu.key(e.code);
-      if (act === 'resume') paused = false;
+      if (act === 'resume') { paused = false; applyControls(); }
       else if (act === 'quit') { paused = false; running = false; hooks.onExit(); }
       return;
     }
@@ -716,7 +763,7 @@ const Adventure = (() => {
     const who = players.find(p => p.act.includes(e.code));
     if (!who) return;
     if (mode === 'talk') {
-      line++;
+      line++; Sound.play('talk');
       if (line >= talk.lines.length) { mode = 'play'; if (talk.done) talk.done(api); talkNpc = null; if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; } }
       return;
     }
@@ -796,6 +843,16 @@ const Adventure = (() => {
       const latched = ents('gate').some(g => (g.by || []).includes(pl.id) && rt.latched[g.id] && pl.latch);
       plateArt(scene, pl.col * T, OY + pl.row * T, o.rock || o.dad || o.son || latched, pl.twin);
     }
+    for (const h of ents('hidden')) {
+      const x = h.col * T, y = OY + h.rows[0] * T;
+      if (!s.flags[h.id]) {                                            // the clue: a crack that twinkles now and then
+        const crack = [[8, 4, 1, 6], [6, 10, 3, 1], [6, 10, 1, 7], [7, 17, 4, 1], [10, 17, 1, 8], [8, 25, 3, 1]];
+        scene.fillStyle = OUT; for (const [dx, dy, w, ht] of crack) scene.fillRect(x + dx - 1, y + dy, w + 2, ht + 1);
+        scene.fillStyle = '#d8c890'; for (const [dx, dy, w, ht] of crack) scene.fillRect(x + dx, y + dy, w, ht);
+        if (f % 90 < 45) sparkle(scene, x + 8, y + 14, f);
+      } else if (f % 40 < 24) sparkle(scene, x + (h.col === 0 ? 12 : 4), y + 16, f);
+    }
+    for (const [c, r] of room.glitter || []) if ((f + c * 37 + r * 11) % 120 < 50) sparkle(scene, tileCx(c), tileCy(r), f + c);
     for (const g of ents('gate')) gateArt(scene, g.col * T, OY + g.rows[0] * T, g.rows.length * T, s.gateOpen[g.id], stone);
     for (const d of ents('door')) {
       gateArt(scene, d.col * T, OY + d.rows[0] * T, d.rows.length * T, s.flags[d.id], false);
@@ -949,7 +1006,7 @@ const Adventure = (() => {
       scene.font = '13px monospace'; centered(titleText[1], 87, '#fffbe0');
       scene.font = '8px monospace'; scene.globalAlpha = 1;
     }
-    if (fade > 0) { scene.fillStyle = 'rgba(0,0,0,' + (fade / 24).toFixed(2) + ')'; scene.fillRect(0, 0, 320, 180); }
+    if (fade > 0 && !paused) { scene.fillStyle = 'rgba(0,0,0,' + (fade / 24).toFixed(2) + ')'; scene.fillRect(0, 0, 320, 180); }
   }
 
   // Each start gets its own loop, so a quick stop and start can never leave two loops running.
@@ -970,7 +1027,7 @@ const Adventure = (() => {
     hooks,
     // inv: what the family already owns ({tools, helped, collectibles}). fromCheckpoint starts in the stage's checkpoint room.
     start(id, fromCheckpoint, test, inv) {
-      stageId = id; stage = Chapter1.stages[id]; testRun = !!test; KEYS = {}; paused = false; mode = 'play'; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
+      stageId = id; stage = Chapter1.stages[id]; testRun = !!test; applyControls(); KEYS = {}; paused = false; mode = 'play'; f = 0; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
       s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, planks: 0, carry: false, keys: 0, completePending: false };
       enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
       titleT = 170; titleText = ['STAGE ' + id, stage.name];

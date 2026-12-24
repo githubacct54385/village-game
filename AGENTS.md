@@ -33,7 +33,7 @@ Resetting a room is bad game design. Every puzzle must give the players a way, i
 `main` should be protected: pull requests required, the `test` check must pass, no force pushes. Two-factor sign-in and secret scanning should be on for the account and repo.
 
 ## Controls
-Dad: arrow keys to move, Right Shift or `/` to swipe. Son: W A S D to move, E to swipe. Esc or P pauses. Keep the two sides of the keyboard separate and don't add shared keys.
+Dad: arrow keys to move, Right Shift or `/` to swipe. Son: W A S D to move, E to swipe. Esc or P pauses. The family can swap which side each uses (menu setting), so never write a key name into a hint: take it from `Options.controls()`. Keep the two sides of the keyboard separate and don't add shared keys.
 
 ## Names
 The game's title is "Together Tales". The repository is named `village-game` and its URL stays that way.

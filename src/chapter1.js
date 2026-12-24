@@ -32,6 +32,7 @@ const Chapter1 = (() => {
     start: start(2, 5, 3, 6),
     ents: [
       { t: 'slime', id: 'sl0', a: [14, 2], b: [14, 8], speed: 0.3 },
+      { t: 'hidden', id: 'hd1', col: 0, rows: [8, 9], to: 'SG', msg: 'Rustle! The leaves part. There is a secret path!' },
       { t: 'npc', id: 'fm', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 9, row: 5, cart: true,
         talk: s => s.flags.quest ? { lines: ['Go east to the old bridge, friends! Both of you, to the edge of the screen.'] } : {
           lines: [
@@ -149,6 +150,7 @@ const Chapter1 = (() => {
     }),
     start: start(2, 5, 2, 6),
     ents: [
+      { t: 'hidden', id: 'hd4', col: 0, rows: [1, 2], to: 'GB', msg: 'Creak! A little door was hiding in the trees!' },
       { t: 'mound', id: 'm1', col: 5, row: 3, real: true },
       { t: 'mound', id: 'm2', col: 5, row: 8, joke: 'Just a worm. Wiggle wiggle!' },
       { t: 'mound', id: 'm3', col: 8, row: 6, joke: 'Only a rubber boot. Squelch.' },
@@ -199,6 +201,7 @@ const Chapter1 = (() => {
     }),
     start: start(2, 6, 3, 6),
     ents: [
+      { t: 'hidden', id: 'hd5', col: 0, rows: [8, 9], to: 'GG', msg: 'Crumble! The cracked wall falls away. Something glitters inside!' },
       { t: 'plate', id: 'p1', col: 2, row: 1, latch: true },
       { t: 'pickup', id: 'potato-rock', col: 4, row: 1 },
       { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A chest! A grappling hook! Son: press ACTION by a glowing post to zip across. The rope stays for Dad.' },
@@ -369,12 +372,31 @@ const Chapter1 = (() => {
     intro: 'The village gate! It is big and heavy. You will need to pull it together.',
   };
 
+  // ---------------------------------------------------------------- hidden rooms
+  // Swipe at a suspicious spot on an edge to open one. The way back is always open, and the room you left stays as it was.
+  const hiddenRoom = (id, name, fill, border, extra, item, itemCol, itemRow, build) => Object.assign({
+    id, name, hidden: true,
+    grid: grid(fill, border, g => { g.rect(19, 4, 19, 6, fill); build(g); }),
+    start: start(16, 5, 16, 6),
+    ents: [
+      { t: 'pickup', id: item, col: itemCol, row: itemRow },
+      { t: 'exit', zone: [18, 4, 19, 6], to: 'back' },
+    ],
+    goal: s => s.inv && s.inv.collectibles.includes(item) ? 'Goal: both head back (right edge)' : 'Goal: a secret room! Look around',
+  }, extra);
+  const sSG = hiddenRoom('SG', 'The Secret Garden', '.', 'T', { music: 'garden', glitter: [[4, 2], [12, 8], [14, 3], [7, 7]], intro: 'A secret garden! Nobody has been here in ages.' },
+    'bottle-message', 8, 5, ({ set, rect }) => { rect(3, 4, 5, 6, 'W'); trees(set, [[3, 2], [10, 2], [11, 8], [15, 8], [6, 9]]); });
+  const sGB = hiddenRoom('GB', "The Gnome's Burrow", ',', '#', { music: 'garden', glitter: [[6, 3], [13, 7]], intro: "A tiny burrow. A gnome lives here, but they're out for lunch." },
+    'wind-up-frog', 4, 5, ({ set, rect }) => { rect(1, 1, 2, 3, '#'); rect(1, 7, 2, 9, '#'); set(8, 3, '#'); set(8, 7, '#'); set(12, 2, '#'); set(12, 8, '#'); });
+  const sGG = hiddenRoom('GG', 'The Glittering Grotto', ',', '#', { dark: 100, music: 'garden', glitter: [[3, 2], [5, 8], [9, 1], [12, 9], [15, 2], [7, 4], [11, 6]], intro: 'A glittering grotto! The crystals twinkle all around you.' },
+    'singing-shell', 4, 5, ({ set, rect }) => { rect(7, 1, 9, 2, 'W'); rect(9, 8, 11, 9, 'W'); set(13, 3, '#'); set(13, 7, '#'); });
+
   const stages = {
-    1: { name: "Fishmonger's Bridge", start: 'A', checkpoint: 'B', cpFlags: { quest: true }, rooms: { A: s1A, B: s1B, C: s1C } },
+    1: { name: "Fishmonger's Bridge", start: 'A', checkpoint: 'B', cpFlags: { quest: true }, rooms: { A: s1A, B: s1B, C: s1C, SG: sSG } },
     2: { name: 'Net Fishing', start: 'D', rooms: { D: s2D } },
     3: { name: "The Baker's Flour", start: 'E', rooms: { E: s3E } },
-    4: { name: 'Digging', start: 'F', rooms: { F: s4F, L: s4L } },
-    5: { name: 'The Cave', start: 'G', rooms: { G: s5G, J: s5J, M: s5M } },
+    4: { name: 'Digging', start: 'F', rooms: { F: s4F, L: s4L, GB: sGB } },
+    5: { name: 'The Cave', start: 'G', rooms: { G: s5G, J: s5J, M: s5M, GG: sGG } },
     6: { name: 'The Hidden Tunnel', start: 'H', rooms: { H: s6H, K: s6K, N: s6N } },
     8: { name: 'The Village Gate', start: 'P', rooms: { P: s8P, I: s8I } },
   };
@@ -391,6 +413,9 @@ const Chapter1 = (() => {
     'village-medal': { name: 'The Village Medal', text: 'Awarded to two heroes who brought everyone their lost things.' },
     'slime-crown': { name: "The Slime King's crown", text: 'A little sticky, very shiny. It fits the rubber duck perfectly.' },
     'glow-crystal': { name: 'A crystal that glows when you sing', text: 'It does not actually glow when you sing. But try it anyway.' },
+    'bottle-message': { name: 'A message in a bottle', text: 'It says: "If you find this, you are very good at finding things."' },
+    'wind-up-frog': { name: 'A wind-up frog', text: 'Wind it up and it hops twice, then pretends to be asleep.' },
+    'singing-shell': { name: 'A shell that hums', text: 'Hold it to your ear. It hums a song the fish made up.' },
   };
 
   return { TILE, OY, COLS, ROWS, px, py, stages, COLLECTIBLES };

@@ -37,6 +37,12 @@
         <button data-level="normal">Normal</button>
         <button data-level="hard">Hard</button>
       </div>
+      <p>Sound and keyboard</p>
+      <div class="menu" id="settings">
+        <button data-key="music">Music</button>
+        <button data-key="sounds">Sound effects</button>
+        <button data-key="swap">Swap keyboard sides</button>
+      </div>
       <p><button class="back">Back</button></p>
     </div>
     <div id="testmenu" class="panel" hidden>
@@ -65,10 +71,10 @@
       <h2>Controls</h2>
       <table>
         <tr><th></th><th>Dad</th><th>Son</th></tr>
-        <tr><td>Move</td><td>Arrow keys</td><td>W A S D</td></tr>
-        <tr><td>Attack</td><td>Right Shift or /</td><td>E</td></tr>
+        <tr><td>Move</td><td id="dadMove">Arrow keys</td><td id="sonMove">W A S D</td></tr>
+        <tr><td>Action</td><td id="dadAct">Right Shift or /</td><td id="sonAct">E</td></tr>
       </table>
-      <p>Esc or P pauses the game.</p>
+      <p>Esc or P pauses the game. You can swap keyboard sides in Options or the pause menu.</p>
       <button class="back">Back</button>
     </div>
     <div id="credits" class="panel" hidden>
@@ -97,6 +103,7 @@
 <script src="src/art.js"></script>
 <script src="src/save.js"></script>
 <script src="src/options.js"></script>
+<script src="src/sound.js"></script>
 <script src="src/stages.js"></script>
 <script src="src/map.js"></script>
 <script src="src/pause.js"></script>

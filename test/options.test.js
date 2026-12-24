@@ -61,3 +61,28 @@ test('stage grants only use known tools and villagers', () => {
     assert.equal(r.ok, true, 'stage ' + s.id);
   }
 });
+
+test('sides start as Dad on the right and Son on the left, and swapping trades them', () => {
+  fakeStorage();
+  assert.equal(Options.controls('dad').label, 'ARROWS');
+  assert.equal(Options.controls('son').label, 'WASD');
+  Options.flip('swap');
+  assert.equal(Options.controls('dad').label, 'WASD');
+  assert.deepEqual(Options.controls('son').act, ['ShiftRight', 'Slash']);
+});
+
+test('changing one setting keeps the others', () => {
+  fakeStorage('{"difficulty":"hard"}');
+  Options.flip('music');
+  Options.flip('swap');
+  assert.deepEqual(Options.read(), { difficulty: 'hard', music: false, sounds: true, swap: true });
+  Options.setDifficulty('normal');
+  assert.equal(Options.read().swap, true);
+});
+
+test('odd stored settings fall back to sound on and sides not swapped', () => {
+  for (const bad of ['{"music":"no","swap":"yes"}', 'null', '7', '{"__proto__":{"swap":true}}']) {
+    fakeStorage(bad);
+    assert.deepEqual(Options.read(), { difficulty: 'easy', music: true, sounds: true, swap: false }, bad);
+  }
+});

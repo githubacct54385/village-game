@@ -229,3 +229,17 @@ test('goal banners fit across the screen (320 pixels is about 60 characters)', (
 test('intro and hint messages are short enough for the message box', () => {
   for (const { r } of rooms) for (const t of [r.intro, r.hint]) if (t) assert.ok(t.length <= 150, r.id + ': ' + t);
 });
+
+test('every hidden room can be found, holds a treasure and has an open way back', () => {
+  let n = 0;
+  for (const { st, r } of rooms) for (const h of r.ents.filter(e => e.t === 'hidden')) {
+    n++;
+    const to = st.rooms[h.to];
+    assert.ok(to && to.hidden, r.id + ' leads to a hidden room in the same stage');
+    assert.ok(h.col === 0 || h.col === COLS - 1, 'the way in is on an edge');
+    for (const row of h.rows) assert.ok(!'TW#gC'.includes(r.grid[row][h.col === 0 ? 1 : COLS - 2]), r.id + ' you can stand next to it');
+    assert.ok(to.ents.some(e => e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]), to.id + ' has a collectible');
+    assert.ok(to.ents.some(e => e.t === 'exit' && e.to === 'back' && !e.need), to.id + ' the way back is never locked');
+  }
+  assert.equal(n, 3);
+});
