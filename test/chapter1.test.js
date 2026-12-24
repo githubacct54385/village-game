@@ -99,6 +99,31 @@ test('the map has a spot for every stage', () => {
   assert.deepEqual(Object.keys(GameMap.NODES).map(Number).sort(), Stages.LIST.map(s => s.id).sort());
 });
 
+test('every grappling rope can be crossed back again, so nobody gets stranded', () => {
+  const inside = ([c, row], [c0, r0, c1, r1]) => c >= c0 && c <= c1 && row >= r0 && row <= r1;
+  for (const { r } of rooms) for (const e of r.ents.filter(x => x.t === 'post')) {
+    assert.ok(e.home && e.back, r.id + ' post has a way back');
+    assert.ok(inside(e.home, e.from), r.id + ' coming back lands where you can cross again');
+    assert.ok(inside(e.land, e.back), r.id + ' you can grab the rope where you landed');
+    const [c0, r0, c1, r1] = e.back;
+    for (let c = c0; c <= c1; c++) for (let row = r0; row <= r1; row++) assert.ok(!'TWC#g'.includes(r.grid[row][c]), r.id + ' back spot ' + c + ',' + row);
+  }
+});
+
+test('every room with a rock or block has a bell to put it back, so no reset is needed', () => {
+  for (const { r } of rooms) if (r.ents.some(e => e.t === 'rock' || e.t === 'block')) {
+    const bells = r.ents.filter(e => e.t === 'bell');
+    assert.ok(bells.length, r.id + ' needs a bell');
+    for (const b of bells) assert.ok(!r.ents.some(e => e !== b && e.col === b.col && e.row === b.row), r.id + ' bell spot is free');
+  }
+});
+
+test('the reset key only works in test runs and is never shown to players', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'adventure.js'), 'utf8');
+  assert.match(src, /e\.code === 'KeyR' && mode === 'play' && testRun/);
+  assert.match(src, /testRun \? '   R: reset \(test\)' : ''/);
+});
+
 test('ids used by gates, plates and levers match up', () => {
   for (const { r } of rooms) {
     const plates = r.ents.filter(e => e.t === 'plate').map(e => e.id);

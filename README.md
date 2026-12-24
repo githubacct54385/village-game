@@ -12,7 +12,7 @@ This is a **first draft of all of Chapter One**. New Game starts at the beginnin
 2. **Net Fishing:** scoop floating crates for planks.
 3. **The Baker's Flour:** beat the timed door.
 4. **Digging:** the son digs up buried treasure and a **key** for a locked shed. A loose stone hides a secret switch.
-5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed. A chest holds the **grappling hook** (the son's tool; Dad gets pulled across on the rope), which zips you across a chasm. Then a hall of **push and pull blocks**.
+5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed. A chest holds the **grappling hook** (the son's tool; the rope then stays tied, so you can both cross it either way), which zips you across a chasm. Then a hall of **push and pull blocks**.
 6. **The Hidden Tunnel:** two heroes, two plates, a hall of colour runes to press in the right order, and the **Slime King** mini-boss.
 7. **Raft Run:** fend off the mean fish.
 8. **The Village Gate:** a **Giant Crab** mini-boss on the road, then pull the gate open together. Bring the villagers their lost things for the side quest.
@@ -56,7 +56,7 @@ Dad is strong (he pushes rocks and carries planks) and the son is small (he sque
 | Move | Arrow keys | W A S D |
 | Action / attack / swing | Right Shift or `/` (sword) | E (stick) |
 
-Esc or P pauses. **M opens the map** (also on the main menu). R resets the room if a rock or block gets stuck. **Blocks:** stand next to one, **hold your action key** to grab it (yellow corners show you can), then walk to push or pull. Let go to drop it. **Mini-bosses:** the son bonks to make them dizzy, then Dad swings his sword. A red circle warns of a slam almost three seconds ahead. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
+Esc or P opens the **pause menu**: keep playing, map, inventory, collectibles or main menu (choose with up and down, pick with your action key). **M jumps straight to the map** (also on the main menu). If a rock or block ends up in the wrong spot, ring the **brass bell** in that room and it goes back. **Blocks:** stand next to one, **hold your action key** to grab it (yellow corners show you can), then walk to push or pull. Let go to drop it. **Mini-bosses:** the son bonks to make them dizzy, then Dad swings his sword. A red circle warns of a slam almost three seconds ahead. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 
 ## Difficulty
 
