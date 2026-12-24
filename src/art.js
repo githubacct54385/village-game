@@ -14,69 +14,179 @@ const ROCK = ['#d4d7de', '#8c8f98', '#4f535a', OUT];
 const LEAF1 = ['#9be08a', '#4f9d5a', '#2d6b3a', OUT];
 const RED = ['#ff9a9a', '#e0484a', '#9a1f24', OUT];
 
-// ---------- pixel helpers ----------
-function sphere(ctx, cx, cy, rx, ry, c) {
-  for (let py = Math.floor(cy - ry - 1); py <= Math.ceil(cy + ry + 1); py++)
-    for (let px = Math.floor(cx - rx - 1); px <= Math.ceil(cx + rx + 1); px++) {
-      const dx = (px + 0.5 - cx) / rx, dy = (py + 0.5 - cy) / ry, d = dx * dx + dy * dy;
-      if (d > 1) continue;
-      const z = Math.sqrt(1 - d);
-      const L = -0.45 * dx - 0.55 * dy + 0.7 * z;
-      ctx.fillStyle = d > 0.8 ? c[3] : L > 0.6 ? c[0] : L > 0.25 ? c[1] : c[2];
-      ctx.fillRect(px, py, 1, 1);
-    }
+// ---------- sharp drawing ----------
+// The game thinks in a 320x180 world, but is painted 4 times larger, so curves, text and light stay crisp.
+const SCALE = 4;
+function hiRes(canvas, w, h) {
+  canvas.width = (w || 320) * SCALE; canvas.height = (h || 180) * SCALE;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  return ctx;
 }
-function rect(ctx, x, y, w, h, c) {
-  for (let py = y; py < y + h; py++)
-    for (let px = x; px < x + w; px++) {
-      const edge = px === x || px === x + w - 1 || py === y + h - 1;
-      let col = px < x + 2 ? c[0] : px > x + w - 3 ? c[2] : c[1];
-      if (py === y && !edge) col = c[0];
-      ctx.fillStyle = edge ? c[3] : col;
-      ctx.fillRect(px, py, 1, 1);
-    }
-}
-function shadow(ctx, x, y, w) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - w / 2, y, w, 2); }
 
-function dad(ctx, x, y) {
-  shadow(ctx, x, y, 14);
-  rect(ctx, x - 4, y - 7, 3, 7, PANTS); rect(ctx, x + 1, y - 7, 3, 7, PANTS);
-  rect(ctx, x - 5, y - 2, 4, 2, BOOT); rect(ctx, x + 1, y - 2, 4, 2, BOOT);
-  rect(ctx, x - 5, y - 18, 10, 11, SHIRT);
-  rect(ctx, x - 7, y - 17, 2, 8, SHIRT); rect(ctx, x + 5, y - 17, 2, 8, SHIRT);
-  sphere(ctx, x - 6, y - 8, 1.2, 1.2, SKIN); sphere(ctx, x + 6, y - 8, 1.2, 1.2, SKIN);
-  sphere(ctx, x, y - 24, 5.5, 5, HAIR);
-  sphere(ctx, x, y - 21, 4.5, 4.5, SKIN);
-  sphere(ctx, x, y - 18, 3, 2, HAIR);
-  ctx.fillStyle = OUT; ctx.fillRect(x - 2, y - 21, 1, 1); ctx.fillRect(x + 2, y - 21, 1, 1);
+// ---------- shape helpers ----------
+function oval(ctx, cx, cy, rx, ry, color) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); ctx.fill();
 }
-function son(ctx, x, y) {
-  shadow(ctx, x, y, 10);
-  rect(ctx, x - 3, y - 6, 2, 6, NAVY); rect(ctx, x + 1, y - 6, 2, 6, NAVY);
-  rect(ctx, x - 4, y - 2, 3, 2, BOOT); rect(ctx, x + 1, y - 2, 3, 2, BOOT);
-  sphere(ctx, x, y - 15, 5, 5, HOOD);
-  rect(ctx, x - 4, y - 13, 8, 8, HOOD);
-  rect(ctx, x - 6, y - 12, 2, 6, HOOD); rect(ctx, x + 4, y - 12, 2, 6, HOOD);
-  sphere(ctx, x, y - 16, 3.8, 3.8, SKIN);
-  sphere(ctx, x, y - 19, 4.2, 3.5, HAIR);
-  ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 16, 1, 1); ctx.fillRect(x + 1, y - 16, 1, 1);
+function pill(ctx, x, y, w, h, r, color) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
 }
+function poly(ctx, pts, color) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.fill();
+}
+// A round, cel-shaded blob. c = [light, middle, dark, outline].
+function sphere(ctx, cx, cy, rx, ry, c) {
+  oval(ctx, cx, cy, rx, ry, c[3]);
+  const ix = rx - 0.6, iy = ry - 0.6;
+  oval(ctx, cx, cy, ix, iy, c[2]);
+  oval(ctx, cx - ix * 0.1, cy - iy * 0.13, ix * 0.86, iy * 0.84, c[1]);
+  oval(ctx, cx - ix * 0.34, cy - iy * 0.42, ix * 0.34, iy * 0.27, c[0]);
+}
+// A soft-cornered, shaded box.
+function rect(ctx, x, y, w, h, c) {
+  const r = Math.min(1.4, w / 3, h / 3);
+  pill(ctx, x, y, w, h, r, c[3]);
+  if (w <= 1.2 || h <= 1.2) return;
+  pill(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r - 0.4, c[1]);
+  const side = Math.min(1.6, (w - 1) * 0.3);
+  ctx.fillStyle = c[2]; ctx.fillRect(x + w - 0.5 - side, y + 1, side, h - 2);
+  ctx.fillStyle = c[0]; ctx.fillRect(x + 0.6, y + 1, side * 0.6, h - 2); ctx.fillRect(x + 1, y + 0.6, w - 2, 0.7);
+}
+// Two bright round eyes, their middles 2 either side of x.
+function eyes(ctx, x, y) { for (const d of [-1.8, 1.8]) { oval(ctx, x + d, y, 0.75, 1, OUT); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + d - 0.45, y - 0.7, 0.5, 0.5); } }
+function shadow(ctx, x, y, w) {
+  oval(ctx, x, y + 0.6, w * 0.6, w * 0.17, 'rgba(10,14,30,0.14)');
+  oval(ctx, x, y + 0.6, w * 0.42, w * 0.11, 'rgba(10,14,30,0.2)');
+}
+
+// ---------- light ----------
+// A soft round light. The picture of it is made once per colour and then reused.
+const GLOWS = {};
+function glow(ctx, x, y, r, rgb, strength) {
+  let img = GLOWS[rgb];
+  if (!img) {
+    img = GLOWS[rgb] = document.createElement('canvas'); img.width = img.height = 64;
+    const g = img.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(0.45, 'rgba(' + rgb + ',0.45)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= strength === undefined ? 0.4 : strength;
+  ctx.drawImage(img, x - r, y - r, r * 2, r * 2); ctx.restore();
+}
+
+// ---------- the family ----------
+// o.face = which way they look, o.walk = step counter (0 when standing), o.t = game time (for breathing and blinking).
+function person(ctx, x, y, look, o) {
+  o = o || {};
+  const fx = o.face ? o.face.x : 0, fy = o.face ? o.face.y : 1;
+  const side = Math.abs(fx) > Math.abs(fy) ? Math.sign(fx) : 0, back = !side && fy < -0.5;
+  const t = o.t || 0, walking = !!o.walk;
+  const stride = walking ? Math.sin(o.walk / 3.2) : 0;
+  const lift = walking ? -Math.abs(stride) * 0.9 : (Math.sin(t / 26 + look.seed) > 0.55 ? 0.4 : 0);
+  const blink = (t + look.seed * 47) % 190 < 7;
+  const { legH, legW, bodyW, bodyH, headR } = look;
+  const hip = y - legH + lift, neck = hip - bodyH, hy = neck - headR + 1.4;
+  shadow(ctx, x, y, bodyW + 4);
+
+  const leg = (lx, up, swing) => {
+    pill(ctx, lx - legW / 2 + swing * 0.6, hip - 1, legW, legH + 1 - up, 1, OUT);
+    pill(ctx, lx - legW / 2 + swing * 0.6 + 0.5, hip - 0.5, legW - 1, legH - up, 0.8, look.pants[1]);
+    pill(ctx, lx - legW / 2 + swing - 0.3 + (side > 0 ? 0.5 : side < 0 ? -0.5 : 0), y - 2.4 - up, legW + 0.6, 2.8, 1.1, look.boot[3]);
+    pill(ctx, lx - legW / 2 + swing + 0.1 + (side > 0 ? 0.5 : side < 0 ? -0.5 : 0), y - 2.1 - up, legW - 0.2, 1.8, 0.8, look.boot[1]);
+  };
+  const gap = bodyW * 0.23;
+  if (side) { leg(x - 0.6, Math.max(0, stride) * 1.4, -stride * 2.2); leg(x + 0.6, Math.max(0, -stride) * 1.4, stride * 2.2); }
+  else { leg(x - gap, Math.max(0, stride) * 1.8, 0); leg(x + gap, Math.max(0, -stride) * 1.8, 0); }
+
+  const arm = (ax, swing) => {
+    pill(ctx, ax - 1.5, neck + 0.8 + swing * 0.3, 3, bodyH - 1.5, 1.5, OUT);
+    pill(ctx, ax - 1, neck + 1.3 + swing * 0.3, 2, bodyH - 2.5, 1, look.shirt[side ? 1 : 2]);
+    oval(ctx, ax, neck + bodyH - 0.4 + swing * 0.6, 1.4, 1.4, OUT); oval(ctx, ax, neck + bodyH - 0.5 + swing * 0.6, 0.9, 0.9, SKIN[1]);
+  };
+  const w = side ? bodyW * 0.74 : bodyW;
+  if (!side) { arm(x - w / 2 - 0.6, stride * 1.6); arm(x + w / 2 + 0.6, -stride * 1.6); }
+  // tummy and shoulders
+  pill(ctx, x - w / 2, neck, w, bodyH + 1, 3, OUT);
+  pill(ctx, x - w / 2 + 0.6, neck + 0.6, w - 1.2, bodyH - 0.2, 2.5, look.shirt[1]);
+  pill(ctx, x + w / 2 - 2.6, neck + 1.4, 2, bodyH - 2, 1, look.shirt[2]);
+  pill(ctx, x - w / 2 + 1.1, neck + 1.2, 1.3, bodyH - 3.4, 0.7, look.shirt[0]);
+  look.trim(ctx, x, neck, w, bodyH, side, back);
+  if (side) arm(x - side * 0.4, stride * 2.4);
+
+  look.behind(ctx, x, hy, headR, side, back);
+  oval(ctx, x, hy, headR, headR, OUT);
+  oval(ctx, x, hy, headR - 0.6, headR - 0.6, SKIN[1]);
+  if (!back) {
+    oval(ctx, x - headR * 0.3, hy - headR * 0.2, headR * 0.45, headR * 0.4, SKIN[0]);
+    const eyes = side ? [side * headR * 0.45] : [-headR * 0.38, headR * 0.38];
+    for (const ex of eyes) {
+      if (blink) { ctx.fillStyle = OUT; ctx.fillRect(x + ex - 0.75, hy + 0.5, 1.5, 0.5); continue; }
+      oval(ctx, x + ex, hy + 0.3, 0.75, 1, OUT); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + ex - 0.45, hy - 0.4, 0.5, 0.5);
+    }
+    for (const ex of side ? [side * headR * 0.62] : [-headR * 0.62, headR * 0.62]) oval(ctx, x + ex, hy + 1.8, 0.9, 0.55, 'rgba(230,90,80,0.45)');
+  }
+  look.hair(ctx, x, hy, headR, side, back);
+}
+const DAD_LOOK = {
+  seed: 1, legH: 7, legW: 3.6, bodyW: 11, bodyH: 10, headR: 5.4, shirt: SHIRT, pants: PANTS, boot: BOOT,
+  behind() {},
+  trim(ctx, x, neck, w, h, side, back) {
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(x - w / 2 + 0.7, neck + h - 2.6, w - 1.4, 1.5);
+    if (!back) { ctx.fillStyle = '#f0c53c'; ctx.fillRect(x - 1 + side * 2.5, neck + h - 2.8, 2, 1.9); poly(ctx, [[x - 2 + side, neck + 0.6], [x + 2 + side, neck + 0.6], [x + side, neck + 3.2]], SHIRT[0]); }
+  },
+  hair(ctx, x, hy, r, side, back) {
+    if (back) { oval(ctx, x, hy - 0.6, r, r - 0.4, HAIR[3]); oval(ctx, x, hy - 0.8, r - 0.6, r - 1, HAIR[1]); oval(ctx, x - 1.6, hy - 2.6, 1.8, 1.2, HAIR[0]); return; }
+    // short hair with a swept fringe, and a friendly beard
+    pill(ctx, x - r + side * -0.4, hy - r - 0.9, r * 2, r * 0.85, 2.6, HAIR[3]);
+    pill(ctx, x - r + 0.6 + side * -0.4, hy - r - 0.3, r * 2 - 1.2, r * 0.85 - 1, 2, HAIR[1]);
+    oval(ctx, x - 1.4, hy - r + 0.5, 2.4, 0.9, HAIR[0]);
+    for (const s of side ? [-side] : [-1, 1]) pill(ctx, x + s * (r - 0.9) - 0.9, hy - 3, 1.8, 3.6, 0.9, HAIR[1]);
+    const bx = x + side * 1.6;
+    oval(ctx, bx, hy + r - 1.5, side ? 3 : 3.8, 2.1, HAIR[3]); oval(ctx, bx, hy + r - 1.7, side ? 2.4 : 3.2, 1.6, HAIR[1]);
+    ctx.fillStyle = '#f7d0b0'; ctx.fillRect(bx - 1, hy + r - 2.4, 2, 0.7);
+  },
+};
+const SON_LOOK = {
+  seed: 3, legH: 5, legW: 2.9, bodyW: 8.6, bodyH: 8, headR: 4.9, shirt: HOOD, pants: NAVY, boot: BOOT,
+  behind(ctx, x, hy, r, side, back) { if (!back) { oval(ctx, x - side * 1.6, hy + 0.6, r + 1.3, r + 0.9, OUT); oval(ctx, x - side * 1.6, hy + 0.6, r + 0.7, r + 0.3, HOOD[2]); } },
+  trim(ctx, x, neck, w, h, side, back) {
+    if (back) { oval(ctx, x, neck + 2.5, 3, 2.6, HOOD[2]); return; }
+    ctx.fillStyle = HOOD[2]; ctx.fillRect(x - 2.4 + side, neck + h - 3.6, 4.8, 2);
+    ctx.fillStyle = '#f4f1e8'; ctx.fillRect(x - 1.2 + side, neck + 1.2, 0.6, 2.4); ctx.fillRect(x + 0.6 + side, neck + 1.2, 0.6, 2.4);
+  },
+  hair(ctx, x, hy, r, side, back) {
+    if (back) { oval(ctx, x, hy - 0.4, r + 0.4, r, OUT); oval(ctx, x, hy - 0.5, r - 0.2, r - 0.6, HOOD[1]); oval(ctx, x - 1.4, hy - 2.2, 1.6, 1.1, HOOD[0]); return; }
+    pill(ctx, x - r + 0.1 - side * 0.3, hy - r - 0.5, r * 2 - 0.2, r * 0.82, 2.4, HAIR[3]);
+    pill(ctx, x - r + 0.7 - side * 0.3, hy - r + 0.1, r * 2 - 1.4, r * 0.82 - 1.1, 1.8, HAIR[1]);
+    oval(ctx, x - 1.2, hy - r + 1, 2, 0.8, HAIR[0]);
+    for (const [dx, h] of [[-2.6, 1.3], [-0.4, 1.9], [1.8, 1.1]]) poly(ctx, [[x + dx - 1.1 + side, hy - r * 0.35], [x + dx + 1.1 + side, hy - r * 0.35], [x + dx + side, hy - r * 0.35 + h]], HAIR[1]);
+  },
+};
+function dad(ctx, x, y, o) { person(ctx, x, y, DAD_LOOK, o); }
+function son(ctx, x, y, o) { person(ctx, x, y, SON_LOOK, o); }
 
 // Meaner fish: green-black, spiky back, red eye, angry brow, teeth
 function meanFish(ctx, x, y, size, fd) {
+  oval(ctx, x, y + size * 0.55, size * 1.2, size * 0.2, 'rgba(10,40,80,0.25)');
   for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = MEAN[3];
-    ctx.fillRect(Math.round(x - fd * size * 0.3 + i * fd * 3 - 1), Math.round(y - size * 0.5 - 2), 1, 2);
+    const sx = x - fd * size * 0.35 + i * fd * size * 0.35;
+    poly(ctx, [[sx - 1.6, y - size * 0.35], [sx - fd * 1.6, y - size * 0.5 - 3], [sx + 1.6, y - size * 0.35]], MEAN[3]);
   }
-  sphere(ctx, x, y, size, size * 0.5, MEAN);
-  sphere(ctx, x - fd * size, y, size * 0.35, size * 0.5, MEAN);
-  const ex = Math.round(x + fd * (size * 0.45));
-  ctx.fillStyle = '#ff4d4d'; ctx.fillRect(ex, Math.round(y - 1), 2, 2);
-  ctx.fillStyle = OUT; ctx.fillRect(ex - fd, Math.round(y - 2), 3, 1);
-  ctx.fillStyle = '#fffbe0';
-  const mx = Math.round(x + fd * (size - 2));
-  ctx.fillRect(mx, Math.round(y + 1), 1, 2);
-  ctx.fillRect(mx - fd * 2, Math.round(y + 1), 1, 2);
+  const tx = x - fd * size;
+  poly(ctx, [[tx + fd * 2, y], [tx - fd * size * 0.45, y - size * 0.6], [tx - fd * size * 0.2, y], [tx - fd * size * 0.45, y + size * 0.6]], MEAN[3]);
+  poly(ctx, [[tx + fd, y], [tx - fd * size * 0.33, y - size * 0.4], [tx - fd * size * 0.1, y], [tx - fd * size * 0.33, y + size * 0.4]], MEAN[2]);
+  sphere(ctx, x, y, size, size * 0.55, MEAN);
+  oval(ctx, x - fd * size * 0.1, y + size * 0.22, size * 0.55, size * 0.18, '#c4eccb');
+  const ex = x + fd * size * 0.45;
+  oval(ctx, ex, y - 0.6, 1.6, 1.6, '#fff0e0'); oval(ctx, ex + fd * 0.4, y - 0.4, 0.9, 0.9, '#e02020');
+  poly(ctx, [[ex - fd * 2.4, y - 3.6], [ex + fd * 2.2, y - 1.7], [ex + fd * 2, y - 1], [ex - fd * 2.4, y - 2.6]], OUT);
+  const mx = x + fd * (size - 1.4);
+  for (const k of [0, 1.8]) poly(ctx, [[mx - fd * k - 0.7, y + 1], [mx - fd * k + 0.7, y + 1], [mx - fd * k, y + 3]], '#fffbe0');
 }
 
 // ---------- combat and creatures ----------
@@ -87,36 +197,36 @@ const SLIME_PURPLE = ['#e2c8ff', '#9a6ad8', '#5a3a8a', OUT];
 // (x, y) is the middle of the swinger, (fx, fy) the way they face.
 function swingArt(ctx, x, y, fx, fy, prog, kind) {
   const base = Math.atan2(fy, fx), start = base - 1.4, e = 1 - Math.pow(1 - prog, 2), cur = start + 2.8 * e;
-  const trail = kind === 'dad' ? ['#ffffff', '#cfe4f2', '#8fb4cc'] : ['#fff2a0', '#f0c53c', '#c19a5a'];
-  const pt = (a, r) => [Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.75)];
-  for (let k = 0; k < 10; k++) {
-    const a = cur - k * 0.16;
-    if (a < start) break;
-    const [px, py] = pt(a, 15);
-    ctx.globalAlpha = Math.max(0, 1 - k / 10) * (prog > 0.85 ? (1 - prog) / 0.15 : 1);
-    ctx.fillStyle = trail[k < 3 ? 0 : k < 6 ? 1 : 2];
-    ctx.fillRect(px, py, 2, 2);
+  const rgb = kind === 'dad' ? '215,238,255' : '255,226,110';
+  const fade = prog > 0.7 ? (1 - prog) / 0.3 : 1, len = kind === 'dad' ? 18 : 12;
+  const from = Math.max(start, cur - 1.7);
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.75);
+  for (let k = 0; k < 8; k++) {                                        // a fan of light that fades behind the blade
+    const a0 = from + (cur - from) * k / 8, a1 = from + (cur - from) * (k + 1) / 8;
+    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.09 * (k + 1) * fade).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(0, 0, len + 1, a0, a1 + 0.01); ctx.arc(0, 0, len * 0.55, a1 + 0.01, a0, true); ctx.fill();
   }
-  ctx.globalAlpha = 1;
-  const len = kind === 'dad' ? 18 : 12;
-  for (let r = 4; r <= len; r++) {
-    const [px, py] = pt(cur, r);
-    ctx.fillStyle = r < 7 ? '#5e3a1e' : r === 7 ? '#f0c53c' : kind === 'dad' ? (r % 3 ? '#f0f4f8' : '#9fb8cc') : '#9a6234';
-    ctx.fillRect(px, py, 2, 2);
-  }
+  ctx.rotate(cur);
+  pill(ctx, 3, -1.3, 5, 2.6, 1, OUT); pill(ctx, 3.4, -0.8, 4.4, 1.6, 0.7, '#8a5a32');
+  pill(ctx, 7.2, -2.4, 2, 4.8, 0.8, '#c8941a');
+  if (kind === 'dad') { poly(ctx, [[9, -1.6], [len - 1, -1.4], [len + 1.5, 0], [len - 1, 1.4], [9, 1.6]], OUT); poly(ctx, [[9, -1], [len - 1, -0.9], [len + 0.4, 0], [9, 0]], '#ffffff'); poly(ctx, [[9, 0], [len + 0.4, 0], [len - 1, 0.9], [9, 1]], '#9fb8cc'); }
+  else { pill(ctx, 8.6, -1.2, len - 8, 2.4, 1, OUT); pill(ctx, 9, -0.7, len - 8.8, 1.4, 0.6, '#c58a52'); }
+  ctx.restore();
 }
 
 // A friendly-looking slime. asleep slimes stop wobbling and close their eyes.
 function slimeArt(ctx, x, y, t, pal, asleep) {
-  const b = asleep ? 0 : Math.sin(t / 7), rx = 7.5 + b * 0.9, ry = 5.5 - b * 0.9;
+  const b = asleep ? -0.6 : Math.sin(t / 7), rx = 7.8 + b * 0.9, ry = 6 - b * 0.9;
   shadow(ctx, x, y, 14);
   sphere(ctx, x, y - ry, rx, ry, pal);
-  ctx.fillStyle = '#ffffff';
-  if (asleep) { ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - 4), Math.round(y - ry), 3, 1); ctx.fillRect(Math.round(x + 1), Math.round(y - ry), 3, 1); }
-  else {
-    ctx.fillRect(Math.round(x - 4), Math.round(y - ry - 2), 3, 3); ctx.fillRect(Math.round(x + 1), Math.round(y - ry - 2), 3, 3);
-    ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - 3), Math.round(y - ry - 1), 1, 2); ctx.fillRect(Math.round(x + 2), Math.round(y - ry - 1), 1, 2);
+  oval(ctx, x, y - ry * 0.45, rx * 0.6, ry * 0.3, 'rgba(255,255,255,0.18)');
+  oval(ctx, x + rx * 0.45, y - ry * 1.45, 0.8, 0.8, 'rgba(255,255,255,0.8)');
+  for (const d of [-2.6, 2.6]) {
+    if (asleep) { ctx.fillStyle = OUT; ctx.fillRect(x + d - 1.4, y - ry, 2.8, 0.8); continue; }
+    oval(ctx, x + d, y - ry - 0.6, 1.7, 1.9, '#ffffff'); oval(ctx, x + d + 0.2, y - ry - 0.3, 0.95, 1.2, OUT);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + d - 0.3, y - ry - 1.3, 0.6, 0.6);
   }
+  if (!asleep) { ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - ry + 2, 2, 0.7); }
 }
 
 // ---------- mini-bosses ----------
@@ -167,3 +277,21 @@ function emberArt(ctx, x, y, t, stunned, jump, flash) {
   ctx.fillStyle = OUT; ctx.fillRect(x - 6, yy - 11, 12, 3);
   if (stunned) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 14 + i * 9, yy - 32 - ((t + i * 13) % 24) / 2, 3, 3); bossStars(ctx, x, yy - 36, t); }
 }
+
+// ---------- screen furniture ----------
+const INK = 'rgba(19,24,48,0.86)', TRIM = '#c9a45c';
+// A dark, rounded card with a thin gold edge, used for every message on the game screen.
+function panel(ctx, x, y, w, h, edge) {
+  pill(ctx, x + 0.5, y + 1.5, w, h, 4, 'rgba(0,0,0,0.3)');
+  pill(ctx, x, y, w, h, 4, edge || TRIM);
+  pill(ctx, x + 0.8, y + 0.8, w - 1.6, h - 1.6, 3.3, INK);
+  pill(ctx, x + 2, y + 1.3, w - 4, 0.6, 0.3, 'rgba(255,255,255,0.14)');
+}
+// Text with a soft drop shadow.
+function label(ctx, text, x, y, color, align) {
+  ctx.textAlign = align || 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(text, x + 0.5, y + 0.7);
+  ctx.fillStyle = color || '#fffbe0'; ctx.fillText(text, x, y);
+  ctx.textAlign = 'left';
+}
+const UI_FONT = (px, bold) => (bold ? 'bold ' : '') + px + 'px ui-monospace, "DejaVu Sans Mono", Menlo, monospace';

@@ -24,8 +24,8 @@ const Adventure = (() => {
     rect(ctx, x - 4, y - 14, 8, 9, APRON);
     rect(ctx, x - 8, y - 18, 2, 9, COAT); rect(ctx, x + 6, y - 18, 2, 9, COAT);
     sphere(ctx, x, y - 21, 4.5, 4.5, SKIN);
-    sphere(ctx, x, y - 17, 4, 3, GREYB);
-    ctx.fillStyle = OUT; ctx.fillRect(x - 2, y - 22, 1, 1); ctx.fillRect(x + 2, y - 22, 1, 1);
+    oval(ctx, x, y - 17, 4.4, 3.4, OUT); oval(ctx, x, y - 17.2, 3.8, 2.8, '#d9d6cc'); oval(ctx, x - 1.2, y - 18.2, 1.8, 1.1, '#f4f2ea');
+    eyes(ctx, x, y - 22);
     rect(ctx, x - 8, y - 27, 16, 3, STRAW);
     sphere(ctx, x, y - 28, 4.5, 3.5, STRAW);
   }
@@ -37,7 +37,7 @@ const Adventure = (() => {
     rect(ctx, x - 8, y - 16, 2, 8, DRESS); rect(ctx, x + 6, y - 16, 2, 8, DRESS);
     sphere(ctx, x, y - 20, 4.5, 4.5, SKIN);
     sphere(ctx, x, y - 24, 4.5, 3, HAIR);
-    ctx.fillStyle = OUT; ctx.fillRect(x - 2, y - 20, 1, 1); ctx.fillRect(x + 2, y - 20, 1, 1);
+    eyes(ctx, x, y - 20);
     ctx.fillStyle = '#d9708a'; ctx.fillRect(x - 1, y - 17, 2, 1);
     rect(ctx, x - 5, y - 30, 10, 4, CHEF); sphere(ctx, x, y - 31, 5, 3, CHEF);        // tall white hat
   }
@@ -47,12 +47,6 @@ const Adventure = (() => {
     rect(ctx, x + 2, y - 15, 24, 4, WOOD_DARK);
     for (let i = 0; i < 3; i++) sphere(ctx, x + 7 + i * 7, y - 16, 4, 2, SILVER);
     sphere(ctx, x + 5, y - 3, 3, 3, ROPE); sphere(ctx, x + 23, y - 3, 3, 3, ROPE);
-  }
-  function tree(ctx, cx, by) {
-    rect(ctx, cx - 2, by - 8, 4, 8, WOOD_DARK);
-    sphere(ctx, cx, by - 12, 9, 8, LEAF2);
-    sphere(ctx, cx - 3, by - 17, 7, 6, LEAF1);
-    sphere(ctx, cx + 3, by - 20, 5, 4, LEAF1);
   }
   function plateArt(ctx, x, y, on, twin) {
     ctx.fillStyle = OUT; ctx.fillRect(x + 2, y + 2, 12, 12);
@@ -102,7 +96,7 @@ const Adventure = (() => {
       sphere(ctx, x, y - 9 - h / 2, 6 + h / 2, 6 + h, FOLK[kind]);
       sphere(ctx, x, y - 18 - h, 4.5, 4.5, SKIN);
       ctx.fillStyle = OUT;
-      if (kind === 'bo') { ctx.fillRect(x - 3, y - 21, 2, 1); ctx.fillRect(x + 1, y - 21, 2, 1); } else { ctx.fillRect(x - 2, y - 19 - h, 1, 1); ctx.fillRect(x + 2, y - 19 - h, 1, 1); }
+      if (kind === 'bo') { ctx.fillRect(x - 3, y - 21, 2, 1); ctx.fillRect(x + 1, y - 21, 2, 1); } else eyes(ctx, x, y - 18.4 - h);
       if (kind === 'flint') { sphere(ctx, x, y - 23, 4.5, 3, GREYB); sphere(ctx, x, y - 27, 2.5, 2.5, GREYB); }
       else if (kind === 'pip') { sphere(ctx, x, y - 22, 4.5, 2.5, RED); sphere(ctx, x, y - 25, 2, 2, GOLD); }
       else { rect(ctx, x - 5, y - 27, 10, 4, FOLK.bo); sphere(ctx, x + 5, y - 27, 2, 2, GREYB); }
@@ -207,77 +201,12 @@ const Adventure = (() => {
     order.forEach((c, i) => { sphere(ctx, x - 2 + i * 14, y - 3, 4, 4, RUNE[c]); ctx.fillStyle = OUT; if (i < order.length - 1) { ctx.fillRect(x + 5 + i * 14, y - 3, 3, 1); ctx.fillRect(x + 7 + i * 14, y - 4, 1, 3); } });
   }
 
-  function drawBg(room, g) {
-    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
-    const x2 = c.getContext('2d');
-    let seed = room.id.charCodeAt(0) * 17;
-    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-    const hill = room.theme === 'mountain';
-    const cave = !hill && (!!room.dark || g[0][0] === '#');
-    x2.fillStyle = cave ? '#3a3a4c' : hill ? '#b09478' : '#7cba5a'; x2.fillRect(0, 0, 320, 180);
-    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
-      const ch = g[ty][tx], x = tx * T, y = OY + ty * T;
-      if (ch === 'W') {
-        x2.fillStyle = '#3a8fd0'; x2.fillRect(x, y, T, T);
-        const land = (cx, cy) => cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS && g[cy][cx] !== 'W';
-        x2.fillStyle = '#d8f1ff';                                         // foam where the water meets the land
-        if (land(tx - 1, ty)) x2.fillRect(x, y, 2, T);
-        if (land(tx + 1, ty)) x2.fillRect(x + T - 2, y, 2, T);
-        if (land(tx, ty - 1)) x2.fillRect(x, y, T, 2);
-        if (land(tx, ty + 1)) x2.fillRect(x, y + T - 2, T, 2);
-        continue;
-      }
-      if (ch === 'V' || ch === 'L') {                                    // hot lava, and the cooled crust you need boots for
-        x2.fillStyle = ch === 'V' ? '#e8501a' : '#3a2a2c'; x2.fillRect(x, y, T, T);
-        x2.fillStyle = ch === 'V' ? '#ffb020' : '#e8501a';
-        for (let k = 0; k < 3; k++) x2.fillRect(x + 1 + (rnd() * 11 | 0), y + 2 + k * 5, ch === 'V' ? 4 : 3, ch === 'V' ? 2 : 1);
-        continue;
-      }
-      if (ch === 'f') { rect(x2, x, y, T, T, ICE); x2.fillStyle = '#ffffff'; x2.fillRect(x + 3 + (rnd() * 8 | 0), y + 4 + (rnd() * 8 | 0), 4, 1); continue; }
-      if (ch === '#' && hill) { rect(x2, x, y, T, T, ['#c8a080', '#8a6850', '#5a4030', OUT]); continue; }
-      if (ch === '#') { rect(x2, x, y, T, T, CAVEWALL); if (rnd() > 0.6) { x2.fillStyle = '#8a8aa0'; x2.fillRect(x + 3 + (rnd() * 8 | 0), y + 3, 3, 1); } continue; }
-      if (ch === 'C') {                                                  // a chasm: dark, with a lighter rim
-        x2.fillStyle = '#07070d'; x2.fillRect(x, y, T, T);
-        const open = (cx, cy) => cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS && g[cy][cx] !== 'C';
-        x2.fillStyle = '#10101c'; for (let k = 0; k < 3; k++) x2.fillRect(x + 2 + (rnd() * 10 | 0), y + 3 + k * 4, 4, 1);
-        x2.fillStyle = '#5a5a74';
-        if (open(tx, ty - 1)) x2.fillRect(x, y, T, 2);
-        if (open(tx - 1, ty)) x2.fillRect(x, y, 2, T);
-        if (open(tx + 1, ty)) x2.fillRect(x + T - 2, y, 2, T);
-        if (open(tx, ty + 1)) { x2.fillStyle = '#2c2c3a'; x2.fillRect(x, y + T - 3, T, 3); }
-        continue;
-      }
-      if (ch === 'b') { rect(x2, x, y + 1, T, T - 2, WOOD); x2.fillStyle = OUT; x2.fillRect(x, y + 8, T, 1); continue; }
-      if (cave) {
-        if ((tx + ty) % 2) { x2.fillStyle = '#34344a'; x2.fillRect(x, y, T, T); }
-        for (let k = 0; k < 3; k++) { x2.fillStyle = rnd() > 0.5 ? '#2a2a3a' : '#4a4a62'; x2.fillRect(x + (rnd() * 14 | 0), y + (rnd() * 14 | 0), 2, 1); }
-      } else if (hill) {
-        if ((tx + ty) % 2) { x2.fillStyle = '#a88c70'; x2.fillRect(x, y, T, T); }
-        for (let k = 0; k < 3; k++) { x2.fillStyle = rnd() > 0.5 ? '#8a7058' : '#c4a88a'; x2.fillRect(x + (rnd() * 14 | 0), y + (rnd() * 14 | 0), 2, 1); }
-        if (rnd() > 0.9) { x2.fillStyle = '#6f9a50'; x2.fillRect(x + 4 + (rnd() * 8 | 0), y + 6, 2, 3); }
-      } else {
-        if ((tx + ty) % 2) { x2.fillStyle = '#74b254'; x2.fillRect(x, y, T, T); }
-        for (let k = 0; k < 3; k++) { x2.fillStyle = rnd() > 0.5 ? '#5f9f45' : '#8fcd6a'; x2.fillRect(x + (rnd() * 14 | 0), y + (rnd() * 14 | 0), 1, 2); }
-        if (rnd() > 0.85) { x2.fillStyle = rnd() > 0.5 ? '#ffe36e' : '#ff9ab0'; x2.fillRect(x + 4 + (rnd() * 8 | 0), y + 4 + (rnd() * 8 | 0), 2, 2); }
-      }
-      if (ch === 'g') {                                                  // a narrow gap only the son fits through
-        x2.fillStyle = OUT; x2.fillRect(x + 5, y + 1, 6, 14);
-        x2.fillStyle = cave ? '#14141c' : '#2a1d12'; x2.fillRect(x + 6, y + 2, 4, 12);
-        x2.fillStyle = cave ? '#8a8aa0' : '#4f9d3c'; x2.fillRect(x + 3, y + 2, 2, 12); x2.fillRect(x + 11, y + 2, 2, 12);
-      }
-    }
-    x2.fillStyle = 'rgba(0,0,0,0.18)';
-    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (g[ty][tx] === 'T') { x2.fillRect(tx * T + 1, OY + ty * T + 12, 15, 3); x2.fillRect(tx * T + 3, OY + ty * T + 15, 12, 1); }
-    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (g[ty][tx] === 'T') tree(x2, tx * T + 8, OY + ty * T + 15);
-    return c;
-  }
-
   // ---------------------------------------------------------------- state
-  const scene = document.getElementById('game').getContext('2d');
+  const scene = hiRes(document.getElementById('game'));
   const vignette = (() => {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180;
     const g = c.getContext('2d'), gr = g.createRadialGradient(160, 90, 80, 160, 90, 210);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,20,0.38)');
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(18,10,48,0.46)');
     g.fillStyle = gr; g.fillRect(0, 0, 320, 180);
     return c;
   })();
@@ -294,7 +223,7 @@ const Adventure = (() => {
   let running = false, paused = false, testRun = false, acc = 0, lastT = 0, f = 0;
   let KEYS = {}, stageId = 1, stage = null, room = null, rt = null, s = null, mode = 'play';
   let back = null;                 // the room left behind while in a hidden room
-  let bugs = [], titleT = 0, titleText = ['', ''], talkNpc = null, talk = null, line = 0, toast = '', toastT = 0, sonTried = 0, roomT = 0, doneT = 0, fade = 0, particles = [], tugAt = { dad: -999, son: -999 }, lastExitMsg = 0;
+  let shake = 0, bugs = [], titleT = 0, titleText = ['', ''], talkNpc = null, talk = null, line = 0, toast = '', toastT = 0, sonTried = 0, roomT = 0, doneT = 0, fade = 0, particles = [], tugAt = { dad: -999, son: -999 }, lastExitMsg = 0;
 
   const say = (text, frames) => { toast = text; toastT = frames || 200; };
   const ents = type => room.ents.filter(e => e.t === type);
@@ -339,7 +268,7 @@ const Adventure = (() => {
   }
   // Stand both players somewhere new, with nothing in their hands.
   function arrive(dadAt, sonAt, silent) {
-    roomT = 0; sonTried = 0; fade = silent ? 0 : 24; particles = [];
+    roomT = 0; shake = 0; sonTried = 0; fade = silent ? 0 : 24; particles = [];
     for (const p of players) { p.zip = null; p.sw = null; p.kb = null; p.grab = null; p.hurtT = 0; p.face = { x: 1, y: 0 }; }
     dadP.x = dadAt[0]; dadP.y = dadAt[1]; sonP.x = sonAt[0]; sonP.y = sonAt[1];
     bugs = Array.from({ length: room.dark ? 7 : 4 }, (_, i) => ({ x: 40 + ((i * 97 + room.id.charCodeAt(0) * 13) % 240), y: 30 + ((i * 53) % 110), a: i * 1.7, c: room.dark ? '#d6ff7a' : ['#ff9ab0', '#ffe36e', '#ffffff', '#c6a8ff'][i % 4] }));
@@ -347,7 +276,7 @@ const Adventure = (() => {
   function enterRoom(r, silent) {
     room = r; rt = newRuntime(); back = null;
     s.gateOpen = {}; s.carry = false; s.water = false; s.planks = s.planks || 0;
-    rt.bg = drawBg(r, rt.grid);
+    rt.bg = Scenery.paint(r, rt.grid);
     arrive(r.start.dad, r.start.son, silent);
     if (r.intro && !silent) say(r.intro, 320);
   }
@@ -553,7 +482,7 @@ const Adventure = (() => {
     if (bo.state === 'telegraph') {
       bo.tt--; bo.jump = bo.kind === 'ember' ? 0 : bo.tt < 14 ? Math.max(0, bo.tt) * 1.2 : Math.min(14, (170 - bo.tt) * 0.5);
       if (bo.tt <= 0) {                                                  // slam! anyone inside the circle is bounced away
-        Sound.play('slam'); bo.jump = 0; bo.state = 'recover'; bo.rec = 70;
+        Sound.play('slam'); shake = 16; bo.jump = 0; bo.state = 'recover'; bo.rec = 70;
         const marks = [[bo.tx, bo.ty]].concat(bo.second ? [bo.second] : []);
         for (const [mx, my] of marks) burst(mx, my, bo.kind === 'ember' ? '#ffb020' : '#fffbe0', 24);
         for (const p of players) for (const [mx, my] of marks) if (!p.zip && Math.hypot(p.x - mx, (p.y - 3) - my) < 26) {
@@ -641,7 +570,7 @@ const Adventure = (() => {
     for (const w of ents('wall')) if (!s.flags[w.id] && nearDoorway(p, w)) {
       const mood = w.kind === 'rock' ? null : 'fire';
       if (!hammerFor(mood, w.kind === 'ice' ? 'Ice' : 'Wood')) return true;
-      s.flags[w.id] = true; Sound.play(w.kind === 'rock' ? 'slam' : 'secret');
+      s.flags[w.id] = true; Sound.play(w.kind === 'rock' ? 'slam' : 'secret'); if (w.kind === 'rock') shake = 16;
       for (const r of w.rows) burst(tileCx(w.col), tileCy(r), w.kind === 'rock' ? '#c8c8c8' : w.kind === 'ice' ? '#bff0ff' : '#ffb020', 12);
       say(w.kind === 'rock' ? 'SMASH! The cracked rocks crumble!' : w.kind === 'ice' ? 'Whoosh! The ice melts away!' : 'Crackle! The wooden wall burns up!', 220);
       return true;
@@ -654,13 +583,13 @@ const Adventure = (() => {
     for (const z of ents('freeze')) if (!s.flags[z.id] && near(p, z.at, 22, 18)) {
       if (!hammerFor('ice', 'Lava')) return true;
       s.flags[z.id] = true; for (const [c, r] of z.tiles) rt.grid[r][c] = 'f';
-      rt.bg = drawBg(room, rt.grid); Sound.play('solved'); for (const [c, r] of z.tiles) burst(tileCx(c), tileCy(r), '#bff0ff', 3);
+      rt.bg = Scenery.paint(room, rt.grid); Sound.play('solved'); for (const [c, r] of z.tiles) burst(tileCx(c), tileCy(r), '#bff0ff', 3);
       say('CRACKLE! The lava freezes solid. Walk across!', 240); return true;
     }
     for (const pl of ents('pillar')) if (!s.flags[pl.id] && near(p, [[pl.col, pl.row]], 26, 22)) {
       if (!hammerFor(null)) return true;
       s.flags[pl.id] = true; for (const [c, r] of pl.tiles) rt.grid[r][c] = 'b';
-      rt.bg = drawBg(room, rt.grid); Sound.play('slam'); for (const [c, r] of pl.tiles) burst(tileCx(c), tileCy(r), '#c8c8c8', 4);
+      rt.bg = Scenery.paint(room, rt.grid); shake = 20; Sound.play('slam'); for (const [c, r] of pl.tiles) burst(tileCx(c), tileCy(r), '#c8c8c8', 4);
       say('TIMBER! The tall rock falls and makes a bridge!', 240); return true;
     }
     for (const gl of ents('gloom')) if (!s.flags[gl.id] && nearDoorway(p, gl)) {
@@ -713,7 +642,7 @@ const Adventure = (() => {
         if ((s.planks || 0) < need) { say('You need ' + need + ' planks. Scoop up the floating crates!', 200); return true; }
       }
       Sound.play('solved'); for (const [c, r] of b.tiles) rt.grid[r][c] = 'b';
-      rt.bg = drawBg(room, rt.grid); s.flags[b.id] = true;
+      rt.bg = Scenery.paint(room, rt.grid); s.flags[b.id] = true;
       burst(p.x, p.y - 8, '#c58a52', 16); say('You built the bridge! Now cross it.', 260); return true;
     }
     // 5. crates
@@ -764,7 +693,7 @@ const Adventure = (() => {
     for (const h of ents('hidden')) if (!s.flags[h.id] && Math.abs(p.x - tileCx(h.col)) < 26 && p.y - 3 > OY + h.rows[0] * T - 8 && p.y - 3 < OY + (h.rows[1] + 1) * T + 8) {
       s.flags[h.id] = true;
       for (const r of h.rows) rt.grid[r][h.col] = room.grid[1][1] === ',' || room.grid[0][0] === '#' ? ',' : '.';
-      rt.bg = drawBg(room, rt.grid); Sound.play('secret');
+      rt.bg = Scenery.paint(room, rt.grid); Sound.play('secret');
       burst(tileCx(h.col), OY + h.rows[0] * T + 16, '#ffe36e', 28); say(h.msg, 280); return true;
     }
     // 9. grappling hook posts. The son throws the hook. The rope then stays tied, so both can cross it, both ways.
@@ -849,6 +778,7 @@ const Adventure = (() => {
   function update() {
     if (!running || paused) return;
     f++; roomT++;
+    if (shake > 0) shake--;
     if (toastT > 0) toastT--;
     if (fade > 0) fade--;
     if (titleT > 0) titleT--;
@@ -938,43 +868,44 @@ const Adventure = (() => {
     for (const w of words) { const t = cur ? cur + ' ' + w : w; if (scene.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; }
     if (cur) out.push(cur); return out;
   }
-  const box = (x, y, w, h, a) => { scene.fillStyle = 'rgba(0,0,0,' + (a || 0.65) + ')'; scene.fillRect(x, y, w, h); };
-  const centered = (text, y, color) => { scene.fillStyle = color || '#fffbe0'; scene.textAlign = 'center'; scene.fillText(text, 160, y); scene.textAlign = 'left'; };
-
-  function drawWater() {
-    scene.fillStyle = 'rgba(255,255,255,0.35)';
-    for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
-      if (rt.grid[ty][tx] === 'V' && (f + tx * 37 + ty * 61) % 150 < 40) { scene.fillStyle = '#ffe36e'; scene.fillRect(tx * T + 3 + (tx * 7 + ty) % 9, OY + ty * T + 4 + (ty * 5) % 8, 2, 2); scene.fillStyle = 'rgba(255,255,255,0.35)'; }
-      if (rt.grid[ty][tx] !== 'W') continue;
-      const ox = ((f / 3 + tx * 5 + ty * 3) % 14) | 0;
-      scene.fillRect(tx * T + ox, OY + ty * T + 5, 4, 1);
-      scene.fillRect(tx * T + (ox + 7) % 14, OY + ty * T + 12, 3, 1);
-    }
+  const centered = (text, y, color) => label(scene, text, 160, y, color);
+  // A little note that floats above something, saying what a button will do there.
+  function tag(text, cx, y, color) {
+    scene.font = UI_FONT(6.5, true);
+    const w = scene.measureText(text).width + 9, x = Math.min(318 - w, Math.max(2, cx - w / 2));
+    panel(scene, x, y, w, 10.5); label(scene, text, x + w / 2, y + 7.4, color);
+    scene.font = UI_FONT(8);
   }
+
   function drawHints() {
-    scene.font = '8px monospace';
+    scene.font = UI_FONT(7, true);
     const early = roomT < 600;
-    const boxes = [];
+    const notes = [];
     for (const p of players) {
       const nearTalk = mode === 'play' && ents('npc').some(n => nearNpc(p, n));
       if (!early && !nearTalk) continue;
       const l1 = 'MOVE: ' + p.label, l2 = (nearTalk ? 'TALK: ' : 'ACTION: ') + p.actName;
-      const w = Math.max(l1.length, l2.length) * 4.8 + 8;
-      let x = p.big ? p.x + 14 - w : p.x - 14;
-      x = Math.round(Math.min(318 - w, Math.max(2, x)));
-      let y = Math.round(p.y - (p.big ? 50 : 42));
-      const o = boxes[0];
-      if (o && x < o.x + o.w && x + w > o.x && Math.abs(y - o.y) < 22) y = o.y - 22;
-      boxes.push({ x, y, w });
-      box(x, y, w, 20);
-      scene.fillStyle = '#fffbe0'; scene.fillText(l1, x + 4, y + 8);
-      scene.fillStyle = nearTalk ? (f % 30 < 15 ? '#ffffff' : '#ffe36e') : '#ffd34d'; scene.fillText(l2, x + 4, y + 17);
+      notes.push({ p, l1, l2, nearTalk, w: Math.max(scene.measureText(l1).width, scene.measureText(l2).width) + 10 });
     }
+    if (!notes.length) { scene.font = UI_FONT(8); return; }
+    notes.sort((a, b) => a.p.x - b.p.x);
+    const total = notes.reduce((n, b) => n + b.w, 0) + (notes.length - 1) * 4;
+    const mid = notes.reduce((n, b) => n + b.p.x, 0) / notes.length;
+    let x = Math.min(318 - total, Math.max(2, mid - total / 2));
+    const top = Math.min(dadP.y, sonP.y) - 52;
+    const y = top >= 17 ? top : Math.max(dadP.y, sonP.y) + 8;          // no room above: go below their feet
+    for (const b of notes) {
+      panel(scene, x, y, b.w, 20);
+      label(scene, b.l1, x + 5, y + 8.6, '#fffbe0', 'left');
+      label(scene, b.l2, x + 5, y + 16.8, b.nearTalk ? (f % 30 < 15 ? '#ffffff' : '#ffe36e') : '#ffd34d', 'left');
+      x += b.w + 4;
+    }
+    scene.font = UI_FONT(8);
   }
   function drawDark() {
     const g = darkLayer.getContext('2d');
     g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 320, 180);
-    g.fillStyle = 'rgba(4,6,16,0.84)'; g.fillRect(0, 0, 320, 180);
+    g.fillStyle = 'rgba(8,8,30,0.85)'; g.fillRect(0, 0, 320, 180);
     g.globalCompositeOperation = 'destination-out';
     for (const p of players) {
       const r = room.dark + Math.sin(f / 9) * 1.5, cx = p.x, cy = p.y - 8;
@@ -982,17 +913,56 @@ const Adventure = (() => {
       grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill();
     }
+    if (rt.boss && rt.boss.state !== 'dead') {                         // a boss is never lost in the dark
+      const bx = rt.boss.x, by = rt.boss.y - 14, grad = g.createRadialGradient(bx, by, 10, bx, by, 38);
+      grad.addColorStop(0, 'rgba(0,0,0,0.75)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad; g.beginPath(); g.arc(bx, by, 38, 0, 6.3); g.fill();
+    }
     for (const t of ents('torch')) if (s.flags[t.id]) {                  // a lit torch lights its corner
       const cx = tileCx(t.col), cy = tileCy(t.row) - 6, r = 40 + Math.sin(f / 7) * 2, grad = g.createRadialGradient(cx, cy, 8, cx, cy, r);
       grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill();
     }
     scene.drawImage(darkLayer, 0, 0);
+    for (const p of players) glow(scene, p.x, p.y - 8, room.dark * 0.8, p === sonP && hasTool('lantern') ? '255,196,100' : '150,160,255', p === sonP && hasTool('lantern') ? 0.17 : 0.08);
+    for (const t of ents('torch')) if (s.flags[t.id]) glow(scene, tileCx(t.col), tileCy(t.row) - 8, 38 + Math.sin(f / 7) * 3, '255,140,40', 0.4);
+  }
+
+  // Coloured light from things that shine.
+  function drawLights() {
+    for (const k of ents('pickup')) if (!rt.taken[k.id] && !(s.inv.collectibles.includes(k.id) && !k.flag) && !(k.hidden && !s.flags[k.hidden]) && !(k.tool && hasTool(k.tool))) glow(scene, tileCx(k.col), tileCy(k.row), 15 + Math.sin(f / 14) * 2, '255,230,140', 0.4);
+    for (const t of ents('torch')) if (s.flags[t.id]) glow(scene, tileCx(t.col), tileCy(t.row) - 8, 20 + Math.sin(f / 5) * 2, '255,150,40', 0.6);
+    for (const ru of ents('rune')) if (rt.lit[ru.id]) glow(scene, tileCx(ru.col), tileCy(ru.row), 22, ru.color === 'red' ? '255,80,80' : ru.color === 'blue' ? '90,160,255' : '90,255,140', 0.7);
+    for (const z of ents('freeze')) if (!s.flags[z.id]) for (const [c, r] of z.at) glow(scene, tileCx(c) + 6, tileCy(r), 10, '120,220,255', 0.5);
+    for (const q of ents('spring')) if (rt.dug[q.id]) glow(scene, tileCx(q.col), tileCy(q.row), 18, '80,180,255', 0.45);
+    for (const e of rt.enemies) if (e.state !== 'dead' && e.elem) glow(scene, e.x, e.y - 6, 18, e.elem === 'fire' ? '255,120,30' : '110,210,255', 0.45);
+    if (rt.boss && rt.boss.state !== 'dead' && rt.boss.kind === 'ember') glow(scene, rt.boss.x, rt.boss.y - 16, 52, rt.boss.state === 'stun' ? '150,200,255' : '255,110,20', 0.45 + 0.1 * Math.sin(f / 8));
+    if (hasTool('hammer')) for (const p of players) if (p.sw && p.sw.kind === 'hammer') glow(scene, p.x + p.face.x * 12, p.y - 9 + p.face.y * 10, 24, s.hammer === 'fire' ? '255,140,30' : '130,220,255', 0.7);
+  }
+
+  function drawParticles() {
+    for (const q of particles) {
+      const a = Math.min(1, q.t / 14);
+      scene.globalAlpha = a;
+      oval(scene, q.x + 1, q.y + 1, 1.15, 1.15, q.c);
+      if (q.c !== '#b8d89a' && q.c !== '#5a5a70') glow(scene, q.x + 1, q.y + 1, 4.5, '255,240,200', 0.3);
+      scene.globalAlpha = 1;
+    }
+  }
+  // Bits of paper falling to celebrate.
+  function confetti() {
+    for (let i = 0; i < 70; i++) {
+      const u = (doneT * (0.35 + Scenery.noise(i, 1) * 0.6) + Scenery.noise(i, 2) * 200) % 200 - 10;
+      scene.save(); scene.translate(Scenery.noise(i, 3) * 320 + Math.sin(doneT / 20 + i) * 6, u); scene.rotate(doneT / 9 + i);
+      scene.fillStyle = ['#ffe36e', '#ff8fa8', '#8fe8ff', '#9dffb0', '#c6a8ff'][i % 5]; scene.fillRect(-1.6, -0.8, 3.2, 1.6); scene.restore();
+    }
   }
 
   function render() {
-    scene.drawImage(rt.bg, 0, 0);
-    drawWater();
+    scene.save();
+    if (shake && !paused) scene.translate(Math.sin(f * 2.3) * shake / 7, Math.cos(f * 3.1) * shake / 9);
+    scene.drawImage(rt.bg, 0, 0, 320, 180);
+    Scenery.animate(scene, rt.grid, f);
     const items = [];
     const stone = !!room.dark;
     for (const sec of ents('secret')) {
@@ -1050,8 +1020,7 @@ const Adventure = (() => {
         blockArt(scene, Math.round(b.x), Math.round(b.y), b.who === 'dad', grabbed, !!nearer, f);
         if (nearer || grabbed) {                                          // always say how to grab it
           const txt = grabbed ? 'GRABBED: walk to push or pull' : (b.who === 'dad' && nearer !== dadP ? 'Dad: HOLD ACTION' : 'HOLD ACTION to grab');
-          scene.font = '7px monospace'; const w = scene.measureText(txt).width + 6, bx = Math.round(Math.min(318 - w, Math.max(2, b.x + 7 - w / 2)));
-          box(bx, Math.round(b.y - 13), w, 10, 0.75); scene.fillStyle = grabbed ? '#9dffb0' : '#ffe36e'; scene.fillText(txt, bx + 3, Math.round(b.y - 6)); scene.font = '8px monospace';
+          tag(txt, b.x + 7, b.y - 14, grabbed ? '#9dffb0' : '#ffe36e');
         }
       } });
     }
@@ -1079,9 +1048,7 @@ const Adventure = (() => {
     for (const b of ents('bell')) items.push({ y: OY + b.row * T + 15, draw: () => {
       bellArt(scene, b.col * T, OY + b.row * T, f - rt.rangAt < 60, f);
       if (players.some(p => nearBell(p, b))) {
-        const txt = 'ACTION: put rocks and blocks back'; scene.font = '7px monospace';
-        const w = scene.measureText(txt).width + 6, bx = Math.round(Math.min(318 - w, Math.max(2, b.col * T + 8 - w / 2)));
-        box(bx, OY + b.row * T - 16, w, 10, 0.75); scene.fillStyle = '#ffe36e'; scene.fillText(txt, bx + 3, OY + b.row * T - 9); scene.font = '8px monospace';
+        tag('ACTION: put rocks and blocks back', b.col * T + 8, OY + b.row * T - 17, '#ffe36e');
       }
     } });
     for (const po of ents('post')) items.push({ y: OY + po.row * T + 14, draw: () => postArt(scene, po.col * T, OY + po.row * T, hasTool('hook') && players.some(p => inTiles(p, po.from)), f) });
@@ -1089,7 +1056,7 @@ const Adventure = (() => {
     for (const mu of ents('mural')) items.push({ y: OY + mu.row * T, draw: () => muralArt(scene, mu.col * T, OY + mu.row * T + 10, mu.order) });
     for (const e of rt.enemies) if (e.state !== 'dead') items.push({ y: e.y, draw: () => {
       slimeArt(scene, Math.round(e.x), Math.round(e.y), f + e.x0, e.elem === 'fire' ? SLIME_FIRE : e.elem === 'ice' ? SLIME_ICE : e.purple ? SLIME_PURPLE : SLIME_GREEN, e.state === 'sleep');
-      if (e.state === 'sleep') { scene.fillStyle = '#fffbe0'; scene.font = '7px monospace'; scene.fillText('z', Math.round(e.x) + 4, Math.round(e.y) - 12 - (f % 60 < 30 ? 0 : 2)); scene.font = '8px monospace'; }
+      if (e.state === 'sleep') { scene.font = UI_FONT(7, true); for (let k = 0; k < 2; k++) { const u = ((f + k * 40) % 80) / 80; scene.globalAlpha = 1 - u; label(scene, 'z', e.x + 5 + u * 7, e.y - 11 - u * 12, '#fffbe0'); } scene.globalAlpha = 1; scene.font = UI_FONT(8); }
     } });
     for (const c of ents('crate')) if (!rt.scooped[c.id || c.phase]) {
       const q = crateXY(c), bob = Math.round(Math.sin(f / 10 + c.phase * 9));
@@ -1101,12 +1068,17 @@ const Adventure = (() => {
       items.push({ y: p.y, draw: () => sprite(scene, p.x, p.y + (bob > 0 ? -1 : 0)) });
       if (n.cart) items.push({ y: p.y + 1, draw: () => cart(scene, p.x + 12, p.y + 2) });
       const wantsTalk = mode === 'play' && ((n.mark && n.mark(s)) || (n.id === 'fm' && !s.flags.quest) || (n.id === 'baker' && !s.flags.quest3) || (n.id === 'baker' && s.flags.flour) || (n.id === 'fm2' && s.flags.bridge));
-      if (wantsTalk) items.push({ y: 999, draw: () => { scene.fillStyle = '#ffe36e'; scene.font = '12px monospace'; scene.textAlign = 'center'; scene.fillText('!', p.x, p.y - 36 - (f % 40 < 20 ? 0 : 2)); scene.textAlign = 'left'; } });
+      if (wantsTalk) items.push({ y: 999, draw: () => {
+        const by = p.y - 40 + Math.sin(f / 7) * 1.5;
+        glow(scene, p.x, by, 13, '255,220,90', 0.5); oval(scene, p.x, by, 6.4, 6.4, OUT); oval(scene, p.x, by, 5.4, 5.4, '#ffe36e');
+        pill(scene, p.x - 1, by - 3.6, 2, 4.8, 1, OUT); oval(scene, p.x, by + 3, 1.1, 1.1, OUT);
+      } });
     }
     if (rt.rock) items.push({ y: rt.rock.y + rt.rock.h, draw: () => { shadow(scene, rt.rock.x + 7, rt.rock.y + 12, 14); sphere(scene, rt.rock.x + 7, rt.rock.y + 7, 8, 7, ROCK); } });
     for (const p of players) items.push({ y: p.y, draw: () => {
-      const bob = p.moving > 0 && Math.floor(f / 5) % 2 ? -1 : 0;
-      p.sprite(scene, Math.round(p.x), Math.round(p.y) + bob);
+      const walking = p.moving > 0 || p.zip;
+      const still = roomT < 2 || (!walking && !p.sw && roomT % 600 > 420);   // after standing a while they look out at you
+      p.sprite(scene, p.x, p.y, { face: still ? { x: 0, y: 1 } : p.face, walk: walking ? f + (p === sonP ? 7 : 0) : 0, t: f });
       if (p === sonP && s.water) sphere(scene, Math.round(p.x), Math.round(p.y) - 29, 4, 4, ['#d8f1ff', '#3a8fd0', '#1f5a9a', OUT]);
       if (p === dadP && s.carry) plankIcon(scene, Math.round(p.x), Math.round(p.y) - 36);
       if (p.sw) swingArt(scene, Math.round(p.x), Math.round(p.y) - 9, p.face.x, p.face.y, p.sw.t / p.sw.dur, p.sw.kind);
@@ -1116,59 +1088,70 @@ const Adventure = (() => {
       const tx = tileCx(p.zip.post.col), ty = OY + p.zip.post.row * T + 6, sx = p.x, sy = p.y - 12, n = Math.ceil(Math.hypot(tx - sx, ty - sy) / 2);
       for (let k = 0; k <= n; k++) { scene.fillStyle = k % 2 ? ROPE[1] : ROPE[0]; scene.fillRect(Math.round(sx + (tx - sx) * k / n), Math.round(sy + (ty - sy) * k / n), 2, 2); }
     }
-    for (const q of particles) { scene.fillStyle = q.c; scene.globalAlpha = Math.min(1, q.t / 14); scene.fillRect(Math.round(q.x), Math.round(q.y), 2, 2); scene.globalAlpha = 1; }
+    drawLights(); drawParticles();
     if (!room.dark) for (const b of bugs) { const w = Math.floor(f / 6 + b.a) % 2; scene.fillStyle = b.c; scene.fillRect(Math.round(b.x) - 1, Math.round(b.y) - (w ? 1 : 0), 1, 2); scene.fillRect(Math.round(b.x) + 1, Math.round(b.y) - (w ? 1 : 0), 1, 2); scene.fillStyle = OUT; scene.fillRect(Math.round(b.x), Math.round(b.y), 1, 2); }
+    Scenery.ambience(scene, room, rt.grid, f);
     scene.drawImage(vignette, 0, 0);
     if (room.dark) drawDark();
-    if (room.dark) for (const b of bugs) { scene.globalAlpha = 0.5 + 0.5 * Math.sin(f / 14 + b.a * 3); scene.fillStyle = b.c; scene.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); scene.globalAlpha = 1; }
+    if (room.dark) for (const b of bugs) { scene.globalAlpha = 0.5 + 0.5 * Math.sin(f / 14 + b.a * 3); oval(scene, b.x, b.y, 1, 1, b.c); glow(scene, b.x, b.y, 7, '200,255,110', 0.5); scene.globalAlpha = 1; }
+    scene.restore();
     drawHints();
 
     // objective banner and small reminders
-    scene.font = '8px monospace';
-    const goal = room.goal(s), gw = scene.measureText(goal).width + 12;
-    box(160 - gw / 2, 4, gw, 12); centered(goal, 13, '#ffe36e');
-    scene.fillStyle = 'rgba(255,255,255,0.6)'; scene.font = '7px monospace';
-    scene.fillText('Esc: pause   M: map' + (testRun ? '   R: reset (test)' : ''), 4, 176); scene.font = '8px monospace';
+    scene.font = UI_FONT(7.5, true);
+    const goal = room.goal(s), gw = scene.measureText(goal).width + 16;
+    panel(scene, 160 - gw / 2, 3, gw, 13); centered(goal, 12.2, '#ffe36e');
+    scene.font = UI_FONT(6);
+    label(scene, 'Esc: pause   M: map' + (testRun ? '   R: reset (test)' : ''), 4, 177, 'rgba(255,255,255,0.75)', 'left');
+    scene.font = UI_FONT(7, true);
 
     if (hasTool('hammer')) {                                           // which mood the hammer is in, and the key that changes it
       const fire = s.hammer === 'fire', txt = 'HAMMER: ' + (fire ? 'FIRE' : 'ICE') + ' (' + dadP.modeName + ')';
-      scene.font = '7px monospace'; const w = scene.measureText(txt).width + 8;
-      box(2, 18, w, 11); scene.fillStyle = fire ? '#ffb020' : '#8fe8ff'; scene.fillText(txt, 6, 26); scene.font = '8px monospace';
+      const w = scene.measureText(txt).width + 18;
+      panel(scene, 3, 18, w, 12, fire ? '#e8701a' : '#5cc8ee');
+      glow(scene, 9, 24, 8, fire ? '255,140,30' : '130,220,255', 0.8); oval(scene, 9, 24, 2.6, 2.6, fire ? '#ffc040' : '#c8f4ff');
+      label(scene, txt, 15, 26.4, fire ? '#ffc040' : '#a8ecff', 'left');
     }
-    if (s.keys > 0) { box(270, 18, 48, 12); keyArt(scene, 280, 24); scene.fillStyle = '#fffbe0'; scene.fillText('x ' + s.keys, 294, 27); }
+    if (s.keys > 0) { panel(scene, 270, 18, 47, 13); keyArt(scene, 281, 24.5); label(scene, 'x ' + s.keys, 297, 27, '#fffbe0', 'left'); }
     if (rt.boss && rt.boss.state !== 'dead') {
-      const bo = rt.boss; let hearts = '';
-      for (let i = 0; i < bo.max; i++) hearts += i < bo.hp ? '\u2665' : '\u2661';
-      const w = scene.measureText(bo.name + ' ' + hearts).width + 10;
-      box(160 - w / 2, 18, w, 12); centered(bo.name + ' ' + hearts, 27, bo.state === 'stun' ? '#ffe36e' : '#ff9a9a');
+      const bo = rt.boss, w = Math.max(scene.measureText(bo.name).width + bo.max * 10 + 16, 70), x = 160 - w / 2;
+      panel(scene, x, 18, w, 13, bo.state === 'stun' ? '#ffe36e' : '#e0605c');
+      label(scene, bo.name, x + 6, 27, bo.state === 'stun' ? '#ffe36e' : '#ffb0a8', 'left');
+      for (let i = 0; i < bo.max; i++) heart(x + w - 8 - (bo.max - 1 - i) * 10, 24.3, i < bo.hp);
     }
+    scene.font = UI_FONT(7.5);
     if (toastT > 0 && mode === 'play') {
-      const lines = wrap(toast, 280), h = lines.length * 10 + 6, top = 168 - h;
-      box(14, top, 292, h); lines.forEach((t, i) => centered(t, top + 9 + i * 10, '#fffbe0'));
+      const lines = wrap(toast, 276), h = lines.length * 10 + 8, top = 169 - h;
+      scene.globalAlpha = Math.min(1, toastT / 14); panel(scene, 14, top, 292, h); lines.forEach((t, i) => centered(t, top + 11 + i * 10, '#fffbe0')); scene.globalAlpha = 1;
     }
     if (mode === 'talk') {
-      box(10, 112, 300, 62, 0.82);
-      scene.fillStyle = '#ffe36e'; scene.fillText(talkNpc.name, 18, 124);
-      scene.fillStyle = '#fffbe0';
-      wrap(talk.lines[line], 284).forEach((t, i) => scene.fillText(t, 18, 137 + i * 10));
-      scene.fillStyle = f % 40 < 20 ? '#ffe36e' : '#a08a3a'; scene.textAlign = 'right';
-      scene.fillText('press ACTION: ' + (line < talk.lines.length - 1 ? 'next' : 'got it!'), 304, 168); scene.textAlign = 'left';
+      panel(scene, 8, 112, 304, 63);
+      // who is talking, drawn large beside their words
+      pill(scene, 13, 117, 46, 53, 4, TRIM); pill(scene, 14, 118, 44, 51, 3.4, '#5a7fb4');
+      oval(scene, 36, 160, 20, 8, '#4f8f5a');
+      scene.save(); scene.translate(36, 166); scene.scale(1.8, 1.8); portrait(talkNpc)(scene, 0, 0); scene.restore();
+      scene.font = UI_FONT(8, true); label(scene, talkNpc.name, 65, 124, '#ffe36e', 'left');
+      scene.font = UI_FONT(7.5);
+      wrap(talk.lines[line], 240).forEach((t, i) => label(scene, t, 65, 136 + i * 9.6, '#fffbe0', 'left'));
+      scene.font = UI_FONT(6.5, true);
+      label(scene, 'press ACTION: ' + (line < talk.lines.length - 1 ? 'next \u25b6' : 'got it!'), 304, 170, f % 40 < 20 ? '#ffe36e' : '#c0a850', 'right');
     }
     if (mode === 'complete') {
-      box(0, 0, 320, 180, 0.62);
-      scene.font = '12px monospace'; centered('Stage ' + stageId + ' complete!', 50, '#ffe36e');
-      scene.font = '9px monospace'; centered(stage.name, 66);
+      scene.fillStyle = 'rgba(8,10,30,0.7)'; scene.fillRect(0, 0, 320, 180);
+      glow(scene, 160, 50, 120, '255,200,80', 0.3); confetti(); panel(scene, 40, 30, 240, 128);
+      scene.font = UI_FONT(12, true); centered('Stage ' + stageId + ' complete!', 50, '#ffe36e');
+      scene.font = UI_FONT(9); centered(stage.name, 66);
       let y = 86;
       for (const t of s.gotTools) { centered('You got: ' + ({ net: 'the fishing net', shovel: 'the shovel', lantern: 'the lantern', hook: 'the grappling hook', hammer: 'the Fire and Ice Hammer', boots: 'the lava boots' }[t] || t) + '!', y, '#9dffb0'); y += 12; }
       for (const id of s.gotItems) { centered('Found: ' + Chapter1.COLLECTIBLES[id].name, y, '#ffd34d'); y += 12; }
-      if (doneT > 60) centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', 150, '#ffe36e');
-      scene.font = '8px monospace';
+      if (doneT > 60) { scene.font = UI_FONT(8, true); centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', 150, '#ffe36e'); }
     }
     if (mode === 'finish') {
-      box(0, 0, 320, 180, 0.7);
+      scene.fillStyle = 'rgba(8,10,30,0.76)'; scene.fillRect(0, 0, 320, 180);
+      glow(scene, 160, 44, 140, '255,200,80', 0.35); confetti(); panel(scene, 20, 24, 280, 140);
       const fin = stage.finale;
-      scene.font = '12px monospace'; centered(fin ? fin.title : 'Chapter One complete!', 44, '#ffe36e');
-      scene.font = '9px monospace';
+      scene.font = UI_FONT(12, true); centered(fin ? fin.title : 'Chapter One complete!', 44, '#ffe36e');
+      scene.font = UI_FONT(8.5);
       if (fin) fin.lines.forEach((t, i) => centered(t, 64 + i * 12));
       else {
       centered('The village is open again. The bridges are fixed,', 64);
@@ -1177,18 +1160,26 @@ const Adventure = (() => {
       }
       centered('Collectibles found: ' + s.inv.collectibles.length + ' of ' + Object.keys(Chapter1.COLLECTIBLES).length, 108, '#ffd34d');
       centered('Made by Dad and [son\'s name]', 126);
-      if (doneT > 60) centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION for the menu', 152, '#ffe36e');
-      scene.font = '8px monospace';
+      if (doneT > 60) { scene.font = UI_FONT(8, true); centered(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION for the menu', 152, '#ffe36e'); }
     }
+    scene.font = UI_FONT(8);
     if (paused) PauseMenu.draw(scene, pauseInfo());
     if (titleT > 0 && mode === 'play' && !paused) {
-      const a = Math.min(1, titleT / 30, (170 - titleT) / 20);
-      scene.globalAlpha = a; box(0, 56, 320, 40, 0.7);
-      scene.font = '8px monospace'; centered(titleText[0], 71, '#ffd34d');
-      scene.font = '13px monospace'; centered(titleText[1], 87, '#fffbe0');
-      scene.font = '8px monospace'; scene.globalAlpha = 1;
+      const a = Math.max(0, Math.min(1, titleT / 30, (170 - titleT) / 20));
+      scene.globalAlpha = a; panel(scene, 70, 56, 180, 40);
+      scene.font = UI_FONT(7, true); centered('\u2726 ' + titleText[0] + ' \u2726', 70, '#ffd34d');
+      scene.font = UI_FONT(12, true); centered(titleText[1], 87, '#fffbe0');
+      scene.font = UI_FONT(8); scene.globalAlpha = 1;
     }
-    if (fade > 0 && !paused) { scene.fillStyle = 'rgba(0,0,0,' + (fade / 24).toFixed(2) + ')'; scene.fillRect(0, 0, 320, 180); }
+    if (fade > 0 && !paused) {                                         // a new room opens up in a widening circle
+      const r = (1 - fade / 24) * 200;
+      scene.fillStyle = '#070a18'; scene.beginPath(); scene.rect(0, 0, 320, 180); scene.arc(160, 90, Math.max(0.1, r), 0, Math.PI * 2, true); scene.fill();
+    }
+  }
+  const portrait = n => FOLK[n.kind] ? folk(n.kind) : n.kind === 'baker' ? baker : fishmonger;
+  function heart(x, y, full) {
+    const c = full ? '#ff5a64' : '#4a4460';
+    oval(scene, x - 1.7, y - 1, 2.2, 2.2, c); oval(scene, x + 1.7, y - 1, 2.2, 2.2, c); poly(scene, [[x - 3.7, y - 0.4], [x + 3.7, y - 0.4], [x, y + 3.6]], c);
   }
 
   // Each start gets its own loop, so a quick stop and start can never leave two loops running.

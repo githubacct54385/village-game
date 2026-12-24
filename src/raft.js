@@ -1,6 +1,6 @@
 // ---------- world ----------
 const W = 320, H = 180;
-const scene = document.getElementById('game').getContext('2d');
+const scene = hiRes(document.getElementById('game'));
 const BOAT = { x: 116, y: 118, w: 88, h: 34 };
 const CENTER_X = 160, CENTER_Y = 135;
 const RAFT_MAX = 10;
@@ -158,16 +158,42 @@ function update() {
 }
 
 function drawWater() {
-  for (let y = 0; y < H; y++) {
-    scene.fillStyle = ((y + Math.floor(scroll)) % 16) < 2 ? '#5aa6e0' : '#3a8fd0';
-    scene.fillRect(0, y, W, 1);
+  const sea = scene.createLinearGradient(36, 0, 284, 0);
+  sea.addColorStop(0, '#46a6da'); sea.addColorStop(0.2, '#2f88c8'); sea.addColorStop(0.5, '#2571b4'); sea.addColorStop(0.8, '#2f88c8'); sea.addColorStop(1, '#46a6da');
+  scene.fillStyle = sea; scene.fillRect(0, 0, W, H);
+  const rough = isRapids();
+  scene.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {                                        // ripples sliding past
+    const x = 46 + Scenery.noise(i, 1) * 222, y = (Scenery.noise(i, 2) * 200 + scroll * (1 + (i % 3) * 0.25)) % 200 - 10;
+    scene.strokeStyle = 'rgba(214,242,255,' + (rough ? 0.55 : 0.3) + ')'; scene.lineWidth = i % 5 ? 0.8 : 1.4;
+    scene.beginPath(); scene.moveTo(x, y); scene.quadraticCurveTo(x + 5, y - (rough ? 3.5 : 1.8), x + 10 + (i % 4) * 2, y); scene.stroke();
   }
-  scene.fillStyle = '#7cba5a'; scene.fillRect(0, 0, 36, H); scene.fillRect(284, 0, 36, H);
-  scene.fillStyle = '#4f8f3c'; scene.fillRect(36, 0, 1, H); scene.fillRect(283, 0, 1, H);
-  for (let k = 0; k < 6; k++) {
-    const y = ((k * 41 + scroll) % 220) - 20;
-    sphere(scene, 14, y, 6, 5, ROCK);
-    sphere(scene, 306, y + 20, 9, 8, LEAF1);
+  scene.lineCap = 'butt';
+  if (rough) for (let i = 0; i < 26; i++) {                             // white water
+    const x = 44 + Scenery.noise(i, 5) * 232, y = (Scenery.noise(i, 6) * 190 + scroll * 1.6) % 190 - 5;
+    oval(scene, x, y, 3.5, 1.3, 'rgba(255,255,255,0.45)'); oval(scene, x + 2.5, y - 1, 1.6, 1.1, '#ffffff');
+  }
+  for (const [edge, out] of [[36, -1], [284, 1]]) {                     // the two banks
+    for (let k = -1; k < 17; k++) {
+      const y = k * 12 + (scroll % 12), n = Math.floor(scroll / 12) - k;
+      oval(scene, edge - out * (1 + Math.sin(f / 16 + n) * 1.2), y, 4, 7, 'rgba(230,247,255,0.8)');
+      oval(scene, edge + out * 2, y, 5 + Scenery.noise(n, out + 2) * 3, 8, '#7a5a3a');
+    }
+    scene.fillStyle = '#62a548'; scene.fillRect(out < 0 ? 0 : edge + 4, 0, out < 0 ? edge - 4 : W - edge - 4, H);
+    for (let k = -1; k < 17; k++) {
+      const y = k * 12 + (scroll % 12), n = Math.floor(scroll / 12) - k;
+      oval(scene, edge + out * 6, y, 4 + Scenery.noise(n, out + 5) * 3, 7.5, '#62a548');
+      oval(scene, edge + out * (10 + Scenery.noise(n, out + 9) * 22), y, 5, 2.6, n % 2 ? 'rgba(170,222,110,0.5)' : 'rgba(46,112,60,0.4)');
+    }
+  }
+  for (let k = -1; k < 7; k++) {                                        // bushes, rocks and flowers gliding by
+    const y = k * 40 + (scroll % 40), n = Math.floor(scroll / 40) - k;
+    for (const [x, side] of [[15, 0], [305, 1]]) {
+      const kind = Math.floor(Scenery.noise(n, side, 3) * 3), dx = x + (Scenery.noise(n, side, 4) - 0.5) * 10, dy = y + side * 17;
+      oval(scene, dx + 3, dy + 7, 12, 4, 'rgba(10,40,25,0.25)');
+      if (kind === 0) sphere(scene, dx, dy + 2, 8, 6, ROCK);
+      else { sphere(scene, dx, dy, 11, 10, LEAF1); sphere(scene, dx - 4, dy - 6, 7, 6, LEAF1); if (kind === 2) for (const [ox, oy] of [[-4, 1], [3, -3], [5, 4]]) oval(scene, dx + ox, dy + oy, 1.4, 1.4, '#ffdf5a'); }
+    }
   }
 }
 
@@ -177,16 +203,22 @@ function drawRaft() {
   const x0 = BOAT.x + sway, y0 = BOAT.y;
   const damage = 1 - raft / RAFT_MAX;
 
-  rect(scene, x0, y0, BOAT.w, BOAT.h, WOOD);
-  for (let i = 0; i < 5; i++) {
-    const px = x0 + 2 + i * 17;
-    rect(scene, px, y0 + 2, 15, BOAT.h - 4, i % 2 ? WOOD : WOOD_DARK);
+  pill(scene, x0 + 3, y0 + 5, BOAT.w, BOAT.h, 6, 'rgba(6,40,70,0.35)');
+  for (let k = 0; k < 3; k++) {                                         // wake trailing behind
+    const u = (f / 2 + k * 14) % 42;
+    for (const d of [-1, 1]) oval(scene, x0 + BOAT.w / 2 + d * (BOAT.w / 2 - 6 + u * 0.35), y0 + BOAT.h + u * 0.8, 4, 1.2, 'rgba(230,247,255,' + (0.6 - u / 80).toFixed(2) + ')');
   }
-  for (const lx of [x0 + 5, x0 + 42, x0 + 80]) {
-    scene.fillStyle = ROPE[1];
-    scene.fillRect(lx, y0 + 1, 2, BOAT.h - 2);
-    scene.fillStyle = ROPE[0];
-    scene.fillRect(lx, y0 + 1, 1, BOAT.h - 2);
+  for (let i = 0; i < 6; i++) {                                         // six logs lashed together
+    const px = x0 + i * (BOAT.w / 6), lw = BOAT.w / 6, drop = i % 2 ? 1.5 : 0;
+    pill(scene, px, y0 - drop, lw, BOAT.h + drop * 2, 6, OUT);
+    pill(scene, px + 0.7, y0 - drop + 0.7, lw - 1.4, BOAT.h + drop * 2 - 1.4, 5.5, i % 2 ? '#a86c38' : '#935c30');
+    scene.fillStyle = 'rgba(255,222,160,0.4)'; scene.fillRect(px + 2.5, y0 + 4, 1.4, BOAT.h - 10);
+    scene.fillStyle = 'rgba(60,30,10,0.35)'; scene.fillRect(px + lw - 4, y0 + 8 + (i * 7) % 12, 1, 9);
+    oval(scene, px + lw / 2, y0 + BOAT.h + drop - 3.5, lw / 2 - 2, 2.6, '#d9a86a'); oval(scene, px + lw / 2, y0 + BOAT.h + drop - 3.5, 2, 1.1, '#a87642');
+  }
+  for (const ly of [y0 + 6, y0 + BOAT.h - 11]) {                        // ropes across the logs
+    pill(scene, x0 - 1, ly, BOAT.w + 2, 3, 1.5, ROPE[3]); pill(scene, x0 - 0.4, ly + 0.5, BOAT.w + 0.8, 1.9, 1, ROPE[1]);
+    for (let k = 3; k < BOAT.w; k += 5) { scene.fillStyle = ROPE[2]; scene.fillRect(x0 + k, ly + 0.6, 1, 1.8); }
   }
 
   const holeCount = Math.floor(damage * HOLES.length + 0.001);
@@ -227,32 +259,20 @@ function drawFish() {
 function drawWarnings() {
   for (const fsh of fish) {
     if (fsh.wait <= 0) continue;
-    const blink = Math.floor(f / 8) % 2 === 0;
-    if (!blink) continue;
-    const y = Math.round(fsh.y);
-    scene.fillStyle = '#ff5a5a';
-    if (fsh.side < 0) {
-      scene.fillRect(40, y - 4, 1, 8);
-      scene.fillRect(41, y - 3, 1, 6);
-      scene.fillRect(42, y - 2, 1, 4);
-      scene.fillRect(43, y - 1, 1, 2);
-    } else {
-      scene.fillRect(279, y - 4, 1, 8);
-      scene.fillRect(278, y - 3, 1, 6);
-      scene.fillRect(277, y - 2, 1, 4);
-      scene.fillRect(276, y - 1, 1, 2);
-    }
+    const on = Math.floor(f / 8) % 2 === 0, x = fsh.side < 0 ? 44 : 276, d = fsh.side < 0 ? 1 : -1, y = fsh.y;
+    glow(scene, x, y, 14, '255,60,60', on ? 0.8 : 0.3);
+    poly(scene, [[x - d * 5, y - 7], [x + d * 6, y], [x - d * 5, y + 7]], OUT);
+    poly(scene, [[x - d * 3.8, y - 5], [x + d * 4, y], [x - d * 3.8, y + 5]], on ? '#ff5a5a' : '#c83c48');
   }
 }
 
 function drawSplash() {
   for (const s of splash) {
-    scene.fillStyle = '#e6f7ff';
-    const r = (20 - s.t) / 2;
-    scene.fillRect(Math.round(s.x - r), Math.round(s.y), 1, 1);
-    scene.fillRect(Math.round(s.x + r), Math.round(s.y), 1, 1);
-    scene.fillRect(Math.round(s.x), Math.round(s.y - r), 1, 1);
-    scene.fillRect(Math.round(s.x), Math.round(s.y + r), 1, 1);
+    const u = (20 - s.t) / 20;
+    scene.globalAlpha = 1 - u * 0.7;
+    scene.strokeStyle = '#e6f7ff'; scene.lineWidth = 1.2; scene.beginPath(); scene.ellipse(s.x, s.y + 2, 3 + u * 15, 1.5 + u * 6, 0, 0, Math.PI * 2); scene.stroke();
+    for (let k = 0; k < 8; k++) { const a = k * 0.785; oval(scene, s.x + Math.cos(a) * u * 16, s.y + Math.sin(a) * u * 6 - Math.sin(u * Math.PI) * (6 + (k % 3) * 4), 1.5, 1.5, '#e6f7ff'); }
+    scene.globalAlpha = 1;
   }
 }
 
@@ -265,117 +285,95 @@ function drawSwipes() {
 // Key hints above each player. They always show how to move and attack,
 // and the attack line lights up and pulses when a fish is close.
 function drawLabels() {
-  scene.font = '8px monospace';
-  scene.textAlign = 'left';
+  scene.font = UI_FONT(7, true);
   const close = Math.abs(dadP.x - sonP.x) < 44;
   for (const p of players) {
     const near = fish.some(fsh => fsh.wait <= 0 && !fsh.knocked && Math.abs(fsh.x - p.x) < REACH_X + 4 && Math.abs(fsh.y - p.y) < REACH_Y);
     const l1 = 'MOVE: ' + p.label, l2 = 'ATTACK: ' + p.actName;
-    const w = Math.max(l1.length, l2.length) * 4.8 + 8;
+    const w = Math.max(scene.measureText(l1).width, scene.measureText(l2).width) + 10;
     const isDad = p === dadP;
     // Dad's hint sits to the left of his head and the son's to the right, so they don't cover each other.
     let x = isDad ? p.x + 14 - w : p.x - 14;
     x = Math.round(Math.min(W - w - 2, Math.max(2, x)));
     // If they stand close together, lift Dad's hint above the son's.
     const y = Math.round(p.y - (isDad ? 54 : 46) - (isDad && close ? 20 : 0));
-    scene.fillStyle = 'rgba(0,0,0,0.65)';
-    scene.fillRect(x, y, w, 20);
-    scene.fillStyle = '#fffbe0';
-    scene.fillText(l1, x + 4, y + 8);
+    panel(scene, x, y, w, 20, near ? '#ffe36e' : undefined);
+    label(scene, l1, x + 5, y + 8.6, '#fffbe0', 'left');
     const pulse = near && Math.floor(f / 6) % 2 === 0;
-    scene.fillStyle = near ? (pulse ? '#ffffff' : '#ffe36e') : '#ffd34d';
-    scene.fillText(l2, x + 4, y + 17);
-    if (near) { scene.strokeStyle = '#ffe36e'; scene.strokeRect(x + 0.5, y + 0.5, w - 1, 19); }
-    // little pointer toward the head
-    const tx = Math.round(Math.min(x + w - 4, Math.max(x + 4, p.x)));
-    scene.fillStyle = 'rgba(0,0,0,0.65)';
-    scene.fillRect(tx - 2, y + 20, 5, 1); scene.fillRect(tx - 1, y + 21, 3, 1); scene.fillRect(tx, y + 22, 1, 1);
+    label(scene, l2, x + 5, y + 16.8, near ? (pulse ? '#ffffff' : '#ffe36e') : '#ffd34d', 'left');
+    const tx = Math.min(x + w - 4, Math.max(x + 4, p.x));              // little pointer toward the head
+    poly(scene, [[tx - 3, y + 20], [tx + 3, y + 20], [tx, y + 23.5]], near ? '#ffe36e' : TRIM);
   }
 }
 
 function drawHUD() {
-  scene.fillStyle = OUT; scene.fillRect(6, 6, 84, 10);
+  panel(scene, 4, 4, 96, 31);
+  scene.font = UI_FONT(6.5, true);
+  label(scene, 'RAFT', 9, 13.5, '#fffbe0', 'left');
   const ratio = raft / RAFT_MAX;
-  scene.fillStyle = ratio > 0.5 ? '#6cc065' : ratio > 0.25 ? '#ffd34d' : '#ff5a5a';
-  scene.fillRect(8, 8, Math.round(80 * ratio), 6);
-  scene.font = '8px monospace';
-  scene.fillStyle = '#fffbe0';
-  scene.fillText('RAFT', 6, 26);
+  pill(scene, 30, 8, 64, 7, 3.5, OUT);
+  if (ratio > 0) { pill(scene, 31, 9, 62 * ratio, 5, 2.5, ratio > 0.5 ? '#6cc065' : ratio > 0.25 ? '#ffd34d' : '#ff5a5a'); pill(scene, 32, 9.6, Math.max(0, 62 * ratio - 2), 1.2, 0.6, 'rgba(255,255,255,0.45)'); }
+  // how far down the river, with the checkpoint flag
+  const done = Math.min(1, f / FINISH_AT), cx = 10 + 82 * CHECKPOINT_AT / FINISH_AT;
+  pill(scene, 9, 24, 86, 5, 2.5, OUT); pill(scene, 10, 25, Math.max(2, 84 * done), 3, 1.5, '#8fd8ff');
+  scene.fillStyle = '#fffbe0'; scene.fillRect(cx, 19, 0.8, 9); poly(scene, [[cx + 0.8, 19], [cx + 6, 21], [cx + 0.8, 23]], f >= CHECKPOINT_AT ? '#7cf08c' : '#ff8a5a');
+  oval(scene, 10 + 83 * done, 26.5, 3, 3, OUT); oval(scene, 10 + 83 * done, 26.5, 2, 2, '#ffe36e');
 
-  scene.font = '10px monospace';
-  scene.fillStyle = '#fffbe0';
-  scene.textAlign = 'right';
-  scene.fillText('fish fended: ' + score, W - 8, 14);
-  scene.textAlign = 'left';
-
-  scene.fillStyle = OUT; scene.fillRect(6, 30, 84, 4);
-  scene.fillStyle = '#ffe36e'; scene.fillRect(7, 31, Math.round(82 * Math.min(1, f / FINISH_AT)), 2);
-  scene.fillStyle = '#fffbe0'; scene.fillRect(7 + Math.round(82 * CHECKPOINT_AT / FINISH_AT), 29, 1, 6);
+  scene.font = UI_FONT(8, true);
+  const text = 'fish fended: ' + score, w = scene.measureText(text).width + 14;
+  panel(scene, W - 4 - w, 4, w, 15); label(scene, text, W - 4 - w / 2, 14.4);
   const incoming = fish.find(fsh => fsh.wait > 0);
   let banner = '';
   if (incoming) banner = 'FISH COMING from the ' + (incoming.side < 0 ? 'LEFT' : 'RIGHT') + '! Get ready to attack';
   else if (isRapids()) banner = 'RAPIDS! Fish are faster now';
   if (banner2T > 0) banner = banner2;
   if (banner) {
-    scene.fillStyle = 'rgba(0,0,0,0.55)';
-    scene.fillRect(14, 150, 292, 14);
-    scene.fillStyle = '#ffe36e';
-    scene.textAlign = 'center';
-    scene.fillText(banner, W / 2, 160);
-    scene.textAlign = 'left';
+    scene.font = UI_FONT(7.5, true);
+    const bw = scene.measureText(banner).width + 20;
+    panel(scene, W / 2 - bw / 2, 162, bw, 14, incoming ? '#ff6a6a' : undefined); label(scene, banner, W / 2, 171.6, '#ffe36e');
   }
 }
 
+// A full-screen message card: [text, y, size, colour]
+function card(rows, top, height) {
+  scene.fillStyle = 'rgba(8,10,30,0.6)'; scene.fillRect(0, 0, W, H);
+  panel(scene, 14, top, W - 28, height);
+  for (const [text, y, size, color] of rows) { scene.font = UI_FONT(size, size > 9); label(scene, text, W / 2, y, color); }
+}
 function drawIntro() {
-  scene.fillStyle = 'rgba(0,0,0,0.6)';
-  scene.fillRect(0, 0, W, H);
-  scene.fillStyle = '#fffbe0';
-  scene.textAlign = 'center';
-  scene.font = '12px monospace';
-  scene.fillText('RAFT RUN', W / 2, 40);
-  scene.font = '9px monospace';
-  scene.fillText('Dad: ' + dadP.label + ' to move, ' + dadP.actName + ' to attack', W / 2, 62);
-  scene.fillText('Son: ' + sonP.label + ' to move, ' + sonP.actName + ' to attack', W / 2, 76);
-  scene.fillText('Red arrows = a fish is coming that side', W / 2, 96);
-  scene.fillText('Attack fish before they hit the raft', W / 2, 110);
-  scene.fillStyle = '#ffe36e';
-  scene.fillText('Press ACTION to start', W / 2, 130);
-  scene.fillText('Esc or P pauses', W / 2, 146);
-  scene.textAlign = 'left';
+  card([['RAFT RUN', 40, 14, '#ffe36e'],
+    ['Dad: ' + dadP.label + ' to move, ' + dadP.actName + ' to attack', 63, 8],
+    ['Son: ' + sonP.label + ' to move, ' + sonP.actName + ' to attack', 76, 8],
+    ['Red arrows = a fish is coming that side', 96, 8],
+    ['Attack fish before they hit the raft', 110, 8],
+    ['Press ACTION to start', 131, 10, '#ffe36e'],
+    ['Esc or P pauses', 147, 7, '#c8c8e0']], 20, 138);
 }
 
 function drawOver() {
-  scene.fillStyle = 'rgba(0,0,0,0.55)';
-  scene.fillRect(0, 0, W, H);
-  scene.fillStyle = '#fffbe0';
-  scene.textAlign = 'center';
-  scene.font = '11px monospace';
-  scene.fillText('The raft is sunk!', W / 2, 80);
-  scene.font = '9px monospace';
-  scene.fillText(usedCheckpoint || lastHalf ? 'Press ACTION to restart from the checkpoint' : 'Press ACTION to try again', W / 2, 100);
-  scene.fillText('Press M for the menu', W / 2, 114);
-  scene.textAlign = 'left';
+  card([['The raft is sunk!', 80, 12, '#ffb0a8'],
+    [usedCheckpoint || lastHalf ? 'Press ACTION to restart from the checkpoint' : 'Press ACTION to try again', 100, 8],
+    ['Press M for the menu', 114, 8]], 62, 62);
 }
 
 function drawWon() {
-  scene.fillStyle = 'rgba(0,0,0,0.55)'; scene.fillRect(0, 0, W, H);
-  scene.fillStyle = '#fffbe0'; scene.textAlign = 'center';
-  scene.font = '11px monospace'; scene.fillText('You made it down the river!', W / 2, 74);
-  scene.font = '9px monospace';
-  scene.fillText('Fish fended off: ' + score, W / 2, 92);
-  scene.fillText(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', W / 2, 110);
-  scene.textAlign = 'left';
+  card([['You made it down the river!', 74, 11, '#ffe36e'],
+    ['Fish fended off: ' + score, 92, 8],
+    [testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', 111, 8]], 56, 68);
 }
 
 function render() {
   drawWater(); drawRaft(); drawWarnings(); drawFish(); drawSplash();
-  dad(scene, dadP.x, dadP.y); son(scene, sonP.x, sonP.y);
-  drawSwipes(); drawLabels(); drawHUD();
+  for (const p of players) p.sprite(scene, p.x, p.y, { face: { x: p.dx ? Math.sign(p.dx) : 0, y: p.dx ? 0 : p.dy < 0 ? -1 : 1 }, walk: p.dx || p.dy ? f + (p === sonP ? 7 : 0) : 0, t: f });
+  drawSwipes();
+  Scenery.ambience(scene, RIVER, RIVER_GRID, f);
+  drawLabels(); drawHUD();
   if (state === 'intro') drawIntro();
   if (state === 'over') drawOver();
   if (state === 'won') drawWon();
   if (paused) PauseMenu.draw(scene, raftPauseInfo());
 }
+const RIVER = { id: 'river', theme: 'village' }, RIVER_GRID = [['.']];
 
 // Game steps run at a fixed 60 per second, whatever the screen's refresh rate.
 let gen = 0;
