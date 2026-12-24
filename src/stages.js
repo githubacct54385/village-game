@@ -8,9 +8,9 @@ const Stages = (() => {
     { id: 3, name: "The Baker's Flour", ready: true, grants: { tools: ['net'], helped: ['fishmonger'] } },
     { id: 4, name: 'Digging', ready: true, grants: { tools: ['net', 'shovel'], helped: ['fishmonger', 'baker'] } },
     { id: 5, name: 'The Cave', ready: true, grants: { tools: ['net', 'shovel', 'lantern'], helped: ['fishmonger', 'baker'] } },
-    { id: 6, name: 'The Hidden Tunnel', ready: true, grants: { tools: ['net', 'shovel', 'lantern'], helped: ['fishmonger', 'baker'] } },
-    { id: 7, name: 'Raft Run', ready: true, hasCheckpoint: true, grants: { tools: ['net', 'shovel', 'lantern'], helped: ['fishmonger', 'baker'] } },
-    { id: 8, name: 'The Village Gate', ready: true, grants: { tools: ['net', 'shovel', 'lantern'], helped: ['fishmonger', 'baker'] } },
+    { id: 6, name: 'The Hidden Tunnel', ready: true, grants: { tools: ['net', 'shovel', 'lantern', 'hook'], helped: ['fishmonger', 'baker'] } },
+    { id: 7, name: 'Raft Run', ready: true, hasCheckpoint: true, grants: { tools: ['net', 'shovel', 'lantern', 'hook'], helped: ['fishmonger', 'baker'] } },
+    { id: 8, name: 'The Village Gate', ready: true, grants: { tools: ['net', 'shovel', 'lantern', 'hook'], helped: ['fishmonger', 'baker'] } },
   ];
   const byId = id => LIST.find(s => s.id === id) || null;
   // The first stage that can be played, for New Game.

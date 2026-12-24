@@ -78,3 +78,43 @@ function meanFish(ctx, x, y, size, fd) {
   ctx.fillRect(mx, Math.round(y + 1), 1, 2);
   ctx.fillRect(mx - fd * 2, Math.round(y + 1), 1, 2);
 }
+
+// ---------- combat and creatures ----------
+const SLIME_GREEN = ['#c8f8b0', '#5fcf6a', '#2f8f45', OUT];
+const SLIME_PURPLE = ['#e2c8ff', '#9a6ad8', '#5a3a8a', OUT];
+
+// A sword (Dad) or stick (Son) swing: an arc of light plus the weapon. prog runs from 0 to 1.
+// (x, y) is the middle of the swinger, (fx, fy) the way they face.
+function swingArt(ctx, x, y, fx, fy, prog, kind) {
+  const base = Math.atan2(fy, fx), start = base - 1.4, e = 1 - Math.pow(1 - prog, 2), cur = start + 2.8 * e;
+  const trail = kind === 'dad' ? ['#ffffff', '#cfe4f2', '#8fb4cc'] : ['#fff2a0', '#f0c53c', '#c19a5a'];
+  const pt = (a, r) => [Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.75)];
+  for (let k = 0; k < 10; k++) {
+    const a = cur - k * 0.16;
+    if (a < start) break;
+    const [px, py] = pt(a, 15);
+    ctx.globalAlpha = Math.max(0, 1 - k / 10) * (prog > 0.85 ? (1 - prog) / 0.15 : 1);
+    ctx.fillStyle = trail[k < 3 ? 0 : k < 6 ? 1 : 2];
+    ctx.fillRect(px, py, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+  const len = kind === 'dad' ? 18 : 12;
+  for (let r = 4; r <= len; r++) {
+    const [px, py] = pt(cur, r);
+    ctx.fillStyle = r < 7 ? '#5e3a1e' : r === 7 ? '#f0c53c' : kind === 'dad' ? (r % 3 ? '#f0f4f8' : '#9fb8cc') : '#9a6234';
+    ctx.fillRect(px, py, 2, 2);
+  }
+}
+
+// A friendly-looking slime. asleep slimes stop wobbling and close their eyes.
+function slimeArt(ctx, x, y, t, pal, asleep) {
+  const b = asleep ? 0 : Math.sin(t / 7), rx = 7.5 + b * 0.9, ry = 5.5 - b * 0.9;
+  shadow(ctx, x, y, 14);
+  sphere(ctx, x, y - ry, rx, ry, pal);
+  ctx.fillStyle = '#ffffff';
+  if (asleep) { ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - 4), Math.round(y - ry), 3, 1); ctx.fillRect(Math.round(x + 1), Math.round(y - ry), 3, 1); }
+  else {
+    ctx.fillRect(Math.round(x - 4), Math.round(y - ry - 2), 3, 3); ctx.fillRect(Math.round(x + 1), Math.round(y - ry - 2), 3, 3);
+    ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - 3), Math.round(y - ry - 1), 1, 2); ctx.fillRect(Math.round(x + 2), Math.round(y - ry - 1), 1, 2);
+  }
+}

@@ -25,8 +25,11 @@ Every stage is playable start to finish with New Game, and each stage is also re
 - **Difficulty only changes the raft run** so far. Easy is the default.
 - **Checkpoints:** stage 1 (entering the old bridge area) and the raft run (halfway). The other stages are short, so a restart is cheap.
 - **R resets the current room** if a rock gets stuck. The screen reminds you.
-- **No enemies outside the raft run.** The tools' fighting uses from the spec are not used yet.
-- **No goat and no grappling hook** in Chapter One.
+- **Slimes** are in stages 1, 5 and 6. They are slow and bounce you away without hurting (no lives, no damage). Dad's sword pops them; the son's bonk puts them to sleep for 6 seconds. **Q:** should some fights need both of you, or is a mini-boss wanted at the end?
+- **The grappling hook** is in Chapter One (chest in stage 5, from your playtest feedback). Either of you can use it. Alexander said the son holds it (so only the son throws it; Dad gets pulled across on the rope once the son is over). Dad's next tool is still to be picked: my suggestion is the spec's hammer for cracked rocks, to be built when you ask.
+- **Hidden switches:** a loose stone glints now and then. Swipe at it to find what it hides (stages 4 and 5). Each hides a new collectible, so there are now 7.
+- **Colour rune puzzle** in stage 6: the wall picture shows the order; a wrong press resets the runes.
+- **No goat** in Chapter One.
 
 ## Playtest notes (by script and screenshots, not by hand)
 I drove every stage with scripted key presses and checked it can be finished, that Dad cannot pass narrow gaps, that the son cannot push the rock, that one player on a twin plate is not enough, and that progress is saved at each step and loads after a stage finishes. Bugs found and fixed along the way:
@@ -48,6 +51,15 @@ Fade between rooms, walking dust, sparkles on things you can use, bobbing villag
 - Dad and son name labels, a "Wait, partner needs help" nudge when someone is stuck for a long time, and a "skip this puzzle" option for frustrating moments.
 - Better character art (animated walking, faces turning left and right). The characters currently face forward.
 - Making the lever door time and the rock puzzles depend on the difficulty setting.
+
+## Second round: your playtest feedback
+You played Chapter One in 5 to 7 minutes and asked for more and harder puzzles, a sword swing, the grappling hook, enemies, climbing, hidden switches and more polish. Done by script, not by hand:
+- Swing animation: an arc with a visible sword (Dad) or stick (Son), also on the raft.
+- Slimes in the first section (stage 1, three of them), plus the cave rooms.
+- Grappling hook found in stage 5, with a new chasm room (island, plate, two hooks across). The hook also covers the "climbing" request; the posts could just as well be on cliffs in a later chapter.
+- Hidden switches in stages 4 and 5 and the stage 6 rune hall.
+- Two new collectibles (7 in all).
+**Q:** what else do games like this have that you want? Ideas: keys and locked doors, push-and-pull blocks, a mini-boss that needs both players, a map, side quests from villagers, ice or conveyor floors, and secret rooms.
 
 ## Names still open
 - Village name (you said your son should pick). **Q:** any shortlist?

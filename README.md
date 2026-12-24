@@ -8,12 +8,12 @@ A co-op, two-player browser game for a parent and their 6-year-old. Two people s
 
 This is a **first draft of all of Chapter One**. New Game starts at the beginning and plays straight through eight stages, saving as you go:
 
-1. **Fishmonger's Bridge:** meet the Stinky Fishmonger, solve a gate puzzle, and fix the bridge.
+1. **Fishmonger's Bridge:** meet the Stinky Fishmonger, dodge (or swing at) slimes, solve a gate puzzle, and fix the bridge.
 2. **Net Fishing:** scoop floating crates for planks.
 3. **The Baker's Flour:** beat the timed door.
-4. **Digging:** the son digs up buried treasure.
-5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed.
-6. **The Hidden Tunnel:** two heroes, two plates.
+4. **Digging:** the son digs up buried treasure, and a loose stone hides a secret switch.
+5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed. A chest holds the **grappling hook**, which zips you across a chasm.
+6. **The Hidden Tunnel:** two heroes, two plates, then a hall of colour runes to press in the right order.
 7. **Raft Run:** fend off the mean fish.
 8. **The Village Gate:** pull it open together.
 
@@ -29,6 +29,12 @@ Dad is strong (he pushes rocks and carries planks) and the son is small (he sque
 
 ![The dark cave](docs/screenshots/stage5-cave.png)
 
+![Slimes: Dad swings his sword](docs/screenshots/stage1-slimes.png)
+
+![The chasm and the grappling hook](docs/screenshots/stage5-chasm.png)
+
+![The rune hall](docs/screenshots/stage6-runes.png)
+
 ![The village gate](docs/screenshots/stage8-gate.png)
 
 ![Raft Run](docs/screenshots/raft-play.png)
@@ -38,7 +44,7 @@ Dad is strong (he pushes rocks and carries planks) and the son is small (he sque
 | | Dad | Son |
 |---|---|---|
 | Move | Arrow keys | W A S D |
-| Action / attack | Right Shift or `/` | E |
+| Action / attack / swing | Right Shift or `/` (sword) | E (stick) |
 
 Esc or P pauses. R resets the room if a rock gets stuck. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 

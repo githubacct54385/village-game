@@ -2,8 +2,10 @@
 // (stage 7, the raft run, lives in raft.js). This file is data only; adventure.js runs it.
 //
 // Tiles:  . grass   T tree (solid)   W water (solid)   g narrow gap (only the son fits)
-//         # cave wall (solid)   , cave floor
+//         # cave wall (solid)   , cave floor   C chasm (nobody can cross it without the grappling hook)
 // Things in a room ("ents") are placed by tile (col, row). See adventure.js for what each type does.
+// New this round: slime (patrols from tile a to tile b), secret (a loose stone found by swiping), post (hook anchor),
+// rune and mural (a colour-order puzzle).
 const Chapter1 = (() => {
   const TILE = 16, OY = 2, COLS = 20, ROWS = 11;
   const px = c => c * TILE + 8, py = r => OY + r * TILE + 14;
@@ -29,6 +31,7 @@ const Chapter1 = (() => {
     }),
     start: start(2, 5, 3, 6),
     ents: [
+      { t: 'slime', id: 'sl0', a: [14, 2], b: [14, 8], speed: 0.3 },
       { t: 'npc', id: 'fm', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 9, row: 5, cart: true,
         talk: s => s.flags.quest ? { lines: ['Go east to the old bridge, friends! Both of you, to the edge of the screen.'] } : {
           lines: [
@@ -51,12 +54,14 @@ const Chapter1 = (() => {
     start: start(2, 5, 2, 6),
     ents: [
       { t: 'rock', col: 3, row: 5 },
+      { t: 'slime', id: 'sl1', a: [5, 2], b: [9, 2], speed: 0.35 },
+      { t: 'slime', id: 'sl2', a: [5, 8], b: [5, 3], speed: 0.3 },
       { t: 'plate', id: 'p1', col: 7, row: 5 },
       { t: 'gate', id: 'g1', col: 11, rows: [4, 5, 6], by: ['p1'] },
       { t: 'exit', zone: [12, 4, 15, 6], to: 'C' },
     ],
     goal: s => s.gateOpen.g1 ? 'Goal: both go through the gate' : 'Goal: open the gate to the bridge',
-    intro: 'The gate is shut tight! Dad is strong: he can push that rock.',
+    intro: 'Slimes! Dad swings his sword (ACTION). Son can bonk them to sleep. Dad can push that rock!',
     hint: 'Hint: the plate opens the gate while something stands on it.',
   };
   const s1C = {
@@ -146,8 +151,10 @@ const Chapter1 = (() => {
       { t: 'mound', id: 'm1', col: 5, row: 3, real: true },
       { t: 'mound', id: 'm2', col: 5, row: 8, joke: 'Just a worm. Wiggle wiggle!' },
       { t: 'mound', id: 'm3', col: 8, row: 6, joke: 'Only a rubber boot. Squelch.' },
+      { t: 'secret', id: 's4', col: 2, row: 9, msg: 'Click! The loose stone was a hidden switch. Something shiny popped out!' },
+      { t: 'pickup', id: 'golden-fish', col: 1, row: 8, hidden: 's4' },
       { t: 'npc', id: 'fm3', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 14, row: 3, cart: false, talk: s => ({
-        lines: s.flags.lantern ? ['An old lantern! That might light up the dark cave past the water.'] : ['The storm buried all kinds of things! Try the shovel on the sparkly spots. The little one is the best digger.'],
+        lines: s.flags.lantern ? ['An old lantern! That might light up the dark cave past the water.', 'My grandpa said a loose stone by the south trees hides a golden fish. Swipe at things that glint!'] : ['The storm buried all kinds of things! Try the shovel on the sparkly spots. The little one is the best digger.'],
       }) },
       { t: 'exit', zone: [18, 4, 19, 6], to: 'done', need: s => s.flags.lantern, msg: 'Dig up the sparkly spot first!' },
     ],
@@ -170,15 +177,41 @@ const Chapter1 = (() => {
     ents: [
       { t: 'plate', id: 'p1', col: 2, row: 1, latch: true },
       { t: 'pickup', id: 'potato-rock', col: 4, row: 1 },
+      { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A chest! A grappling hook! Son: press ACTION by a glowing post to zip across. Dad follows on the rope.' },
       { t: 'gate', id: 'g1', col: 9, rows: [5, 6, 7], by: ['p1'], latch: true },
       { t: 'rock', col: 11, row: 6 },
       { t: 'plate', id: 'p2', col: 15, row: 6, latch: true },
       { t: 'gate', id: 'g2', col: 17, rows: [5, 6, 7], by: ['p2'], latch: true },
-      { t: 'exit', zone: [18, 5, 18, 7], to: 'done' },
+      { t: 'exit', zone: [18, 5, 18, 7], to: 'J' },
     ],
     goal: s => !s.gateOpen.g1 ? 'Goal: Son squeezes through the gap to the plate' : (!s.gateOpen.g2 ? 'Goal: Dad pushes the rock onto the far plate' : 'Goal: both go through the second gate'),
     intro: 'Your lantern lights the way. There is a tiny gap in the wall. Only the little one fits!',
     hint: 'Hint: the son can squeeze through the narrow gap. Dad can push the rock.',
+  };
+
+
+  // ---------------------------------------------------------------- Stage 5, second room (the chasm)
+  const s5J = {
+    id: 'J', name: 'The Chasm', dark: 100,
+    grid: grid(',', '#', ({ set, rect }) => {
+      rect(6, 1, 7, 9, 'C'); rect(12, 1, 13, 9, 'C');
+      rect(16, 1, 16, 9, '#'); rect(16, 4, 16, 6, ',');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'post', col: 8, row: 5, from: [4, 4, 5, 6], land: [9, 5] },
+      { t: 'post', col: 14, row: 5, from: [10, 4, 11, 6], land: [15, 5] },
+      { t: 'plate', id: 'px', col: 10, row: 2, latch: true },
+      { t: 'gate', id: 'gx', col: 16, rows: [4, 5, 6], by: ['px'], latch: true },
+      { t: 'slime', id: 'sj1', a: [8, 7], b: [11, 7], speed: 0.35, purple: true },
+      { t: 'slime', id: 'sj2', a: [15, 1], b: [15, 3], speed: 0.3, purple: true },
+      { t: 'secret', id: 's5', col: 10, row: 9, msg: 'Crack! A loose rock was a hidden switch. A crystal glows!' },
+      { t: 'pickup', id: 'glow-crystal', col: 11, row: 9, hidden: 's5' },
+      { t: 'exit', zone: [17, 4, 18, 6], to: 'done' },
+    ],
+    goal: s => s.gateOpen.gx ? 'Goal: hook across, then both go through the door' : 'Goal: hook across the gaps and step on the plate',
+    intro: 'A deep chasm! Son throws the grappling hook at a glowing post. Then Dad grabs the rope!',
+    hint: 'Hint: Son hooks across first, then Dad follows. Step on the plate, then hook on.',
   };
 
   // ---------------------------------------------------------------- Stage 6 (hidden tunnel)
@@ -193,11 +226,34 @@ const Chapter1 = (() => {
       { t: 'plate', id: 'tp1', col: 3, row: 2, twin: true },
       { t: 'plate', id: 'tp2', col: 3, row: 8, twin: true },
       { t: 'gate', id: 'gh', col: 10, rows: [4, 5, 6], by: ['tp1', 'tp2'], mode: 'all', latch: true },
-      { t: 'exit', zone: [17, 4, 18, 6], to: 'done' },
+      { t: 'exit', zone: [17, 4, 18, 6], to: 'K' },
     ],
     goal: s => s.gateOpen.gh ? 'Goal: both go through the hidden door' : 'Goal: stand on both plates at the same time',
     intro: 'A wall with strange marks. Two plates, two heroes!',
     hint: 'Hint: one of you on each plate, both at the same time.',
+  };
+
+
+  const s6K = {
+    id: 'K', name: 'The Rune Hall', dark: 100,
+    grid: grid(',', '#', ({ set, rect }) => {
+      rect(13, 1, 13, 9, '#'); rect(13, 4, 13, 6, ',');
+      set(8, 2, '#'); set(8, 8, '#'); set(11, 3, '#'); set(11, 7, '#');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'mural', col: 8, row: 1, order: ['red', 'green', 'blue'], gate: 'gk' },
+      { t: 'rune', id: 'r1', color: 'blue', col: 10, row: 9 },
+      { t: 'rune', id: 'r2', color: 'red', col: 6, row: 9 },
+      { t: 'rune', id: 'r3', color: 'green', col: 12, row: 1 },
+      { t: 'slime', id: 'sk1', a: [5, 4], b: [11, 4], speed: 0.4, purple: true },
+      { t: 'slime', id: 'sk2', a: [11, 6], b: [5, 6], speed: 0.4, purple: true },
+      { t: 'gate', id: 'gk', col: 13, rows: [4, 5, 6], by: [], latch: true },
+      { t: 'exit', zone: [15, 4, 18, 6], to: 'done' },
+    ],
+    goal: s => s.gateOpen.gk ? 'Goal: both go through the stone door' : 'Goal: press the runes in the order of the picture',
+    intro: 'A picture of three colours is on the wall. Press the glowing runes in that order!',
+    hint: 'Hint: watch out for slimes, and look at the picture again.',
   };
 
   // ---------------------------------------------------------------- Stage 8
@@ -223,8 +279,8 @@ const Chapter1 = (() => {
     2: { name: 'Net Fishing', start: 'D', rooms: { D: s2D } },
     3: { name: "The Baker's Flour", start: 'E', rooms: { E: s3E } },
     4: { name: 'Digging', start: 'F', rooms: { F: s4F } },
-    5: { name: 'The Cave', start: 'G', rooms: { G: s5G } },
-    6: { name: 'The Hidden Tunnel', start: 'H', rooms: { H: s6H } },
+    5: { name: 'The Cave', start: 'G', rooms: { G: s5G, J: s5J } },
+    6: { name: 'The Hidden Tunnel', start: 'H', rooms: { H: s6H, K: s6K } },
     8: { name: 'The Village Gate', start: 'I', rooms: { I: s8I } },
   };
 
@@ -235,6 +291,8 @@ const Chapter1 = (() => {
     'potato-rock': { name: 'A rock that looks like a potato', text: 'Is it a rock? Is it a potato? The cave will never tell.' },
     'fishing-hat': { name: "The fishmonger's grandfather's hat", text: 'It smells like a thousand fish. Grandpa wore it with pride.' },
     'rolling-pin': { name: "The baker's lost rolling pin", text: 'It has been missing for years. Several loaves are very relieved.' },
+    'golden-fish': { name: 'Goldie the golden fish', text: 'Solid gold and very smug. It has never once been in a river.' },
+    'glow-crystal': { name: 'A crystal that glows when you sing', text: 'It does not actually glow when you sing. But try it anyway.' },
   };
 
   return { TILE, OY, COLS, ROWS, px, py, stages, COLLECTIBLES };
