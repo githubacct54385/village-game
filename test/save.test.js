@@ -64,7 +64,7 @@ test('wrong types are refused', () => {
 });
 
 test('values out of range are refused', () => {
-  for (const c of [{ chapter: 0 }, { chapter: 2 }, { stage: 0 }, { stage: 9 }, { checkpoint: 2 }, { checkpoint: -1 }, { best: -1 }, { best: 10000 }, { best: Number.MAX_SAFE_INTEGER }]) {
+  for (const c of [{ chapter: 0 }, { chapter: 3 }, { stage: 0 }, { stage: 14 }, { checkpoint: 2 }, { checkpoint: -1 }, { best: -1 }, { best: 10000 }, { best: Number.MAX_SAFE_INTEGER }]) {
     assert.equal(Save.validate({ ...good(), ...c }).ok, false, JSON.stringify(c));
   }
 });

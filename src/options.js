@@ -15,8 +15,8 @@ const Options = (() => {
 
   // The two halves of the keyboard. Dad has the right half and the son the left, unless the family swaps them.
   const SIDES = {
-    left: { keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], label: 'WASD', actName: 'E' },
-    right: { keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], label: 'ARROWS', actName: 'R-SHIFT or /' },
+    left: { keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], label: 'WASD', actName: 'E', mode: 'KeyQ', modeName: 'Q' },
+    right: { keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], label: 'ARROWS', actName: 'R-SHIFT or /', mode: 'Enter', modeName: 'ENTER' },
   };
 
   function clean(v) { return LEVELS.includes(v) ? v : DEFAULT; }

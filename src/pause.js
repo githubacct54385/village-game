@@ -12,6 +12,8 @@ const PauseMenu = (() => {
     shovel: 'Shovel (Son): digs sparkly mounds',
     lantern: 'Lantern: lights up dark caves',
     hook: 'Grappling hook (Son): ropes across gaps',
+    hammer: 'Fire and Ice Hammer (Dad): smash, melt, freeze',
+    boots: 'Lava boots: walk across cooled lava',
   };
 
   let page = 'menu', sel = 0, direct = false, item = 0;
@@ -86,18 +88,20 @@ const PauseMenu = (() => {
     } else if (page === 'inventory') {
       text('Inventory', 160, 24);
       ctx.font = '8px monospace';
-      const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook'].filter(t => (info.tools || []).includes(t)));
-      have.forEach((t, i) => text(TOOLS[t], 30, 46 + i * 14, '#fffbe0', 'left'));
-      if (info.keys > 0) text('Keys: ' + info.keys, 30, 46 + have.length * 14, '#ffd34d', 'left');
+      const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook', 'hammer', 'boots'].filter(t => (info.tools || []).includes(t)));
+      have.forEach((t, i) => text(TOOLS[t], 30, 44 + i * 13, '#fffbe0', 'left'));
+      if (info.keys > 0) text('Keys: ' + info.keys, 30, 44 + have.length * 13, '#ffd34d', 'left');
       text('ACTION or Esc: back', 160, 170, '#a8a8c0');
     } else {
       const ids = Object.keys(Chapter1.COLLECTIBLES), found = info.collectibles || [];
       text('Collectibles ' + ids.filter(id => found.includes(id)).length + ' of ' + ids.length, 160, 18);
       ctx.font = '8px monospace';
+      const half = Math.ceil(ids.length / 2);                           // two columns
+      ctx.font = '7px monospace';
       ids.forEach((id, i) => {
-        const y = 30 + i * 9, has = found.includes(id);
-        if (i === item) { ctx.fillStyle = 'rgba(255,227,110,0.25)'; ctx.fillRect(12, y - 7, 296, 9); }
-        text(has ? Chapter1.COLLECTIBLES[id].name : '???', 160, y, has ? '#9dffb0' : '#8a8aa0');
+        const x = i < half ? 82 : 238, y = 34 + (i % half) * 13, has = found.includes(id);
+        if (i === item) { ctx.fillStyle = 'rgba(255,227,110,0.25)'; ctx.fillRect(x - 78, y - 8, 156, 11); }
+        text(has ? Chapter1.COLLECTIBLES[id].name : '???', x, y, has ? '#9dffb0' : '#8a8aa0');
       });
       const sel2 = ids[item];
       ctx.font = '7px monospace';

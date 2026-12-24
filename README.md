@@ -6,7 +6,7 @@ A co-op, two-player browser game for a parent and their 6-year-old. Two people s
 
 ![Main menu](docs/screenshots/menu.png)
 
-This is a **first draft of all of Chapter One**. New Game starts at the beginning and plays straight through eight stages, saving as you go:
+This is a **first draft of Chapters One and Two**. New Game starts at the beginning and plays straight through eight stages, saving as you go:
 
 1. **Fishmonger's Bridge:** meet the Stinky Fishmonger, dodge (or swing at) slimes, solve a gate puzzle, and fix the bridge.
 2. **Net Fishing:** scoop floating crates for planks.
@@ -16,6 +16,8 @@ This is a **first draft of all of Chapter One**. New Game starts at the beginnin
 6. **The Hidden Tunnel:** two heroes, two plates, a hall of colour runes to press in the right order, and the **Slime King** mini-boss.
 7. **Raft Run:** fend off the mean fish.
 8. **The Village Gate:** a **Giant Crab** mini-boss on the road, then pull the gate open together. Bring the villagers their lost things for the side quest.
+
+**Chapter Two, Cinder Mountain** (stages 9 to 13) starts when Chapter One is finished: the mountain folk, a **Fire and Ice Hammer** for Dad (fire melts ice, burns wood and lights torches; ice freezes lava; both smash cracked rocks; Enter switches), the lantern, the **lava boots**, and **Big Ember**, the lava monster. See [the Chapter Two plan](docs/CHAPTER_TWO.md).
 
 Dad is strong (he pushes rocks and carries planks) and the son is small (he squeezes through narrow gaps and digs). Every puzzle needs both of you. See [the plan](docs/PLAN.md), and [decisions and open questions](docs/OPEN_QUESTIONS.md) from the first full build.
 

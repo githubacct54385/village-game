@@ -1,7 +1,9 @@
-// The list of stages in Chapter One. Only stages marked ready can be played so far .
+// The list of stages: 1 to 8 are Chapter One, 9 to 13 are Chapter Two. Only stages marked ready can be played so far .
 // "grants" is what the family would normally have by the time they reach that stage.
 // The test menu (?test) uses it so a stage can be tried on its own.
 const Stages = (() => {
+  // What the family has by a Chapter Two stage: everything from Chapter One, plus what is listed.
+  const two = extra => ({ tools: ['net', 'shovel', 'lantern', 'hook'].concat(extra), helped: ['fishmonger', 'baker'] });
   const LIST = [
     { id: 1, name: "Fishmonger's Bridge", ready: true, hasCheckpoint: true, grants: { tools: [], helped: [] } },
     { id: 2, name: 'Net Fishing', ready: true, grants: { tools: ['net'], helped: ['fishmonger'] } },
@@ -11,6 +13,11 @@ const Stages = (() => {
     { id: 6, name: 'The Hidden Tunnel', ready: true, grants: { tools: ['net', 'shovel', 'lantern', 'hook'], helped: ['fishmonger', 'baker'] } },
     { id: 7, name: 'Raft Run', ready: true, hasCheckpoint: true, grants: { tools: ['net', 'shovel', 'lantern', 'hook'], helped: ['fishmonger', 'baker'] } },
     { id: 8, name: 'The Village Gate', ready: true, grants: { tools: ['net', 'shovel', 'lantern', 'hook'], helped: ['fishmonger', 'baker'] } },
+    { id: 9, name: 'Cinder Mountain', ready: true, grants: two([]) },
+    { id: 10, name: 'The Frosty Tunnels', ready: true, grants: two(['hammer']) },
+    { id: 11, name: 'The Lava River', ready: true, grants: two(['hammer']) },
+    { id: 12, name: 'Big Ember', ready: true, grants: two(['hammer']) },
+    { id: 13, name: 'The Way Home', ready: true, grants: two(['hammer', 'boots']) },
   ];
   const byId = id => LIST.find(s => s.id === id) || null;
   // The first stage that can be played, for New Game.

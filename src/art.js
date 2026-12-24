@@ -149,3 +149,21 @@ function crabArt(ctx, x, y, t, stunned, jump, flash) {
   for (const d of [-1, 1]) { rect(ctx, x + d * 5 - 1, yy - 25, 2, 6, CRAB); sphere(ctx, x + d * 5, yy - 26, 3, 3, ['#ffffff', '#f0f0f0', '#c0c0c0', OUT]); ctx.fillStyle = OUT; ctx.fillRect(Math.round(x + d * 5), Math.round(yy - 26), stunned ? 2 : 1, stunned ? 1 : 2); }
   if (stunned) bossStars(ctx, x, yy - 31, t);
 }
+
+// Big Ember: a lump of living lava with a flame crest. stunned = splashed: cooled, grey and steaming.
+function emberArt(ctx, x, y, t, stunned, jump, flash) {
+  const rock = flash ? ['#ffffff', '#ffffff', '#dddddd', OUT] : stunned ? ['#b8b8c4', '#777785', '#4a4a56', OUT] : ['#ffb04a', '#e8501a', '#8a1f08', OUT];
+  const b = stunned ? 0 : Math.sin(t / 8) * 1.5, yy = y - jump;
+  shadow(ctx, x, y, 38);
+  if (!stunned) for (let i = -2; i <= 2; i++) { const h = 7 + ((t / 4 + i * 3) % 6 | 0); sphere(ctx, x + i * 6, yy - 27 - h / 2 + Math.abs(i) * 2, 3, h / 2 + 2, ['#fff2a0', '#ffb020', '#e8501a', '#b83a10']); }
+  for (const d of [-1, 1]) sphere(ctx, x + d * 18, yy - 9 + (stunned ? 4 : b), 6, 7, rock);
+  sphere(ctx, x, yy - 15 - b / 2, 16, 15, rock);
+  ctx.fillStyle = stunned ? '#e8501a' : '#ffe36e';                    // glowing cracks
+  for (const [dx, dy, w, h] of [[-10, -12, 1, 6], [-9, -7, 5, 1], [8, -22, 1, 7], [4, -6, 6, 1]]) ctx.fillRect(x + dx, yy + dy, w, h);
+  for (const d of [-1, 1]) {
+    ctx.fillStyle = OUT; ctx.fillRect(x + d * 6 - 3, yy - 20, 6, stunned ? 1 : 5);
+    if (!stunned) { ctx.fillStyle = '#ffffa0'; ctx.fillRect(x + d * 6 - 1, yy - 18, 2, 2); ctx.fillStyle = OUT; ctx.fillRect(x + d * 6 - 4 + (d > 0 ? 1 : 0), yy - 22 - (d > 0 ? 0 : 0), 7, 1); }
+  }
+  ctx.fillStyle = OUT; ctx.fillRect(x - 6, yy - 11, 12, 3);
+  if (stunned) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 14 + i * 9, yy - 32 - ((t + i * 13) % 24) / 2, 3, 3); bossStars(ctx, x, yy - 36, t); }
+}

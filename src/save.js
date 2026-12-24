@@ -4,9 +4,9 @@ const Save = (() => {
   const VERSION = 2;            // 2 added the finished side quests. Version 1 files still load.
   const OLD_VERSION = 1;
   const MAX_BYTES = 100 * 1024;
-  const TOOLS = ['net', 'shovel', 'hook', 'sword', 'lantern'];
-  const VILLAGERS = ['fishmonger', 'baker', 'goat'];
-  const COLLECTIBLES = ['sock', 'duck', 'potato-rock', 'fishing-hat', 'rolling-pin', 'golden-fish', 'glow-crystal', 'old-compass', 'village-medal', 'slime-crown', 'bottle-message', 'wind-up-frog', 'singing-shell'];
+  const TOOLS = ['net', 'shovel', 'hook', 'sword', 'lantern', 'hammer', 'boots'];
+  const VILLAGERS = ['fishmonger', 'baker', 'goat', 'flint'];
+  const COLLECTIBLES = ['sock', 'duck', 'potato-rock', 'fishing-hat', 'rolling-pin', 'golden-fish', 'glow-crystal', 'old-compass', 'village-medal', 'slime-crown', 'bottle-message', 'wind-up-frog', 'singing-shell', 'warm-pebble', 'ember-marshmallow', 'stone-spoon'];
   const QUESTS = ['lost-things'];
   const FIELDS_V1 = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
   const FIELDS = FIELDS_V1.concat(['quests']);
@@ -40,8 +40,8 @@ const Save = (() => {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'Save data is not an object.' };
     const keys = Object.keys(data);
     if (keys.length !== FIELDS.length || !FIELDS.every(k => keys.includes(k))) return { ok: false, error: 'Save has unexpected fields.' };
-    if (!isInt(data.chapter, 1, 1)) return { ok: false, error: 'Unknown chapter.' };
-    if (!isInt(data.stage, 1, 8)) return { ok: false, error: 'Unknown stage.' };
+    if (!isInt(data.chapter, 1, 2)) return { ok: false, error: 'Unknown chapter.' };
+    if (!isInt(data.stage, 1, 13)) return { ok: false, error: 'Unknown stage.' };
     if (!isList(data.tools, TOOLS)) return { ok: false, error: 'Bad tool list.' };
     if (!isList(data.helped, VILLAGERS)) return { ok: false, error: 'Bad villager list.' };
     if (!isList(data.collectibles, COLLECTIBLES)) return { ok: false, error: 'Bad collectibles list.' };
