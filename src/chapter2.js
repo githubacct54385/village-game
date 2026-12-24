@@ -3,7 +3,8 @@
 //
 // New tiles:  V hot lava (solid; the ice hammer can freeze marked spots)   L cooled lava (needs the lava boots)
 // New things: wall (kind rock = smash, ice = melt with fire, wood = burn with fire), gloom (lantern chases it off),
-// torch (light with fire), freeze (ice the lava), pillar (knock over to make a bridge), spring (dig, then scoop water).
+// torch (light with fire), freeze (ice the lava), pillar (knock over to make a bridge), spring (dig, then scoop water),
+// geyser (a lava spout: bubbles for over two seconds, then bursts and bounces anyone standing on it; no harm done).
 (() => {
   const C = typeof Chapter1 !== 'undefined' ? Chapter1 : require('./chapter1.js');
   const { COLS, ROWS, px, py, grid } = C;
@@ -18,10 +19,13 @@
   const has = (s, t) => !!(s.inv && s.inv.tools && s.inv.tools.includes(t));
   const block = (c0, c1) => { const out = []; for (let c = c0; c <= c1; c++) for (let r = 4; r <= 6; r++) out.push([c, r]); return out; };
   const spots = c => [[c, 4], [c, 5], [c, 6]];
+  // Pools of hot lava to walk around and look at. Each is [left, top, right, bottom].
+  const pools = (g, list) => list.forEach(([c0, r0, c1, r1]) => g.rect(c0, r0, c1, r1, 'V'));
+  const spout = (col, row) => ({ t: 'geyser', col, row });          // bubbles, then bursts: step away
   const dad = () => (typeof Options !== 'undefined' ? Options.controls('dad') : { actName: 'ACTION', modeName: 'ENTER' });
 
   // ---------------------------------------------------------------- Stage 9: the mountain folk and the hammer
-  const v1 = room('V1', 'Cinder Village', g => { divider(g, 16); g.rect(19, 4, 19, 6, '.'); [[2, 1], [7, 1], [12, 1], [2, 9]].forEach(([c, r]) => g.set(c, r, '#')); }, [
+  const v1 = room('V1', 'Cinder Village', g => { divider(g, 16); g.rect(19, 4, 19, 6, '.'); [[2, 1], [7, 1], [12, 1], [2, 9]].forEach(([c, r]) => g.set(c, r, '#')); pools(g, [[9, 1, 10, 1], [14, 1, 15, 2], [14, 8, 15, 9], [3, 9, 4, 9], [8, 9, 9, 9], [18, 1, 18, 2], [18, 8, 18, 9]]); }, [
     { t: 'npc', id: 'pip', kind: 'pip', name: 'Pip', col: 4, row: 3, talk: s => ({ lines: s.flags.r1
       ? ['WOW! You SMASHED it! Can I have a piece? No? Okay! Bye! Come back! Bye!']
       : ['Hi! Hi! I am Pip! Are you from DOWN THERE? Is it true you have bridges now?', 'Big Ember woke up and he is SO grumpy. Grandma Flint will know what to do!'] }) },
@@ -45,7 +49,9 @@
   const v2 = room('V2', 'The Rocky Path', g => {
     divider(g, 6); g.rect(10, 1, 11, 9, 'C'); divider(g, 16);
     g.set(3, 1, 'g'); g.set(3, 2, '#'); g.set(2, 2, '#'); g.set(1, 2, '#');          // a nook only the son fits
+    pools(g, [[1, 8, 2, 9], [4, 9, 5, 9], [8, 1, 9, 2], [8, 8, 9, 9], [12, 1, 13, 1], [12, 9, 13, 9], [17, 1, 18, 2], [17, 8, 18, 9]]);
   }, [
+    spout(3, 6), spout(4, 4), spout(15, 5),
     { t: 'pickup', id: 'warm-pebble', col: 1, row: 1 },
     { t: 'wall', id: 'r2', kind: 'rock', col: 6, rows: [4, 5, 6] },
     { t: 'post', col: 12, row: 5, from: [7, 3, 9, 7], land: [13, 5], home: [9, 5], back: [12, 3, 13, 7] },
@@ -60,7 +66,7 @@
   });
 
   // ---------------------------------------------------------------- Stage 10: frozen tunnels
-  const t1 = room('T1', 'The Dark Tunnel', g => { divider(g, 6); divider(g, 11); divider(g, 16); }, [
+  const t1 = room('T1', 'The Dark Tunnel', g => { divider(g, 6); divider(g, 11); divider(g, 16); pools(g, [[2, 1, 3, 2], [2, 8, 3, 9], [8, 1, 9, 1], [8, 9, 9, 9], [18, 1, 18, 2], [18, 8, 18, 9]]); }, [
     { t: 'gloom', id: 'gl1', col: 6, rows: [4, 5, 6] },
     { t: 'wall', id: 'i1', kind: 'ice', col: 11, rows: [4, 5, 6] },
     { t: 'torch', id: 'to1', col: 14, row: 2 },
@@ -76,6 +82,7 @@
   const t2 = room('T2', 'The Frosty Cellar', g => {
     divider(g, 7); divider(g, 15);
     g.set(12, 1, 'g'); g.set(12, 2, '#'); g.set(11, 2, '#'); g.set(10, 2, '#'); g.set(9, 2, '#'); g.set(8, 2, '#');   // the son's cubby
+    pools(g, [[3, 1, 4, 2], [3, 8, 4, 9], [11, 9, 12, 9], [17, 1, 18, 2], [17, 8, 18, 9]]);
   }, [
     { t: 'wall', id: 'w1', kind: 'wood', col: 7, rows: [4, 5, 6] },
     { t: 'mound', id: 'mk10', col: 9, row: 1, real: true, key: true },
@@ -91,7 +98,8 @@
   });
 
   // ---------------------------------------------------------------- Stage 11: the lava river
-  const r1 = room('R1', 'The Lava River', g => { g.rect(5, 1, 6, 9, 'V'); g.rect(10, 1, 11, 9, 'V'); g.rect(14, 1, 15, 9, 'V'); g.rect(19, 4, 19, 6, '.'); }, [
+  const r1 = room('R1', 'The Lava River', g => { g.rect(5, 1, 6, 9, 'V'); g.rect(10, 1, 11, 9, 'V'); g.rect(14, 1, 15, 9, 'V'); g.rect(19, 4, 19, 6, '.'); pools(g, [[2, 1, 3, 1], [2, 9, 3, 9], [18, 1, 18, 2], [18, 8, 18, 9]]); }, [
+    spout(3, 3), spout(3, 7),
     { t: 'freeze', id: 'fz1', at: spots(4), tiles: block(5, 6) },
     { t: 'pillar', id: 'pl1', col: 9, row: 5, tiles: block(10, 11) },
     { t: 'slime', id: 'fi1', a: [8, 2], b: [8, 8], speed: 0.3, elem: 'fire' },
@@ -102,7 +110,8 @@
     intro: 'A river of lava! Switch the hammer to ICE and freeze a way across.',
     hint: 'Hint: stand by the blue sparkles with the hammer in ICE mode.',
   });
-  const r2 = room('R2', 'The Hot Spring', g => { g.rect(6, 1, 7, 9, 'W'); divider(g, 15); g.rect(9, 1, 13, 1, 'V'); g.rect(9, 9, 13, 9, 'V'); }, [
+  const r2 = room('R2', 'The Hot Spring', g => { g.rect(6, 1, 7, 9, 'W'); divider(g, 15); g.rect(9, 1, 13, 1, 'V'); g.rect(9, 9, 13, 9, 'V'); pools(g, [[2, 1, 4, 1], [2, 9, 4, 9], [17, 1, 18, 2], [17, 8, 18, 9]]); }, [
+    spout(3, 4), spout(4, 7),
     { t: 'crate', id: 'k1', col: 6, a: 1, b: 9, speed: 0.022, phase: 0.0 },
     { t: 'crate', id: 'k2', col: 6, a: 1, b: 9, speed: 0.018, phase: 0.45 },
     { t: 'crate', id: 'k3', col: 6, a: 1, b: 9, speed: 0.026, phase: 0.75 },
@@ -129,9 +138,9 @@
     music: 'boss',
     goal: s => s.flags.emberDown ? 'Goal: both walk to the right edge' : 'Goal: dig a spring, splash him, ICE smash!',
     intro: 'BIG EMBER! He is made of lava! Son: dig up a spring and net some water.',
-    hint: 'Hint: Son splashes him with water, then Dad swings the ICE hammer.',
+    hint: 'Hint: when he puffs up, make an ice wall. To beat him: splash, then ICE smash.',
   });
-  const e2 = room('E2', 'The Treasure Cave', g => { g.rect(9, 1, 12, 9, 'L'); g.rect(19, 4, 19, 6, '.'); }, [
+  const e2 = room('E2', 'The Treasure Cave', g => { g.rect(9, 1, 12, 9, 'L'); g.rect(19, 4, 19, 6, '.'); pools(g, [[2, 1, 3, 2], [2, 8, 3, 9], [14, 1, 15, 1], [14, 9, 15, 9], [17, 1, 18, 2], [17, 8, 18, 9]]); }, [
     { t: 'pickup', id: 'boots', tool: 'boots', col: 6, row: 5, msg: 'THE LAVA BOOTS! Now you can both walk across cooled lava!' },
     { t: 'pickup', id: 'ember-marshmallow', col: 10, row: 2 },
     { t: 'exit', zone: [16, 4, 19, 6], to: 'done' },
@@ -144,7 +153,9 @@
   // ---------------------------------------------------------------- Stage 13: the way home
   const h1 = room('H1', 'The Way Home', g => {
     g.rect(3, 1, 5, 9, 'L'); divider(g, 7); g.rect(9, 1, 10, 9, 'V'); divider(g, 13); divider(g, 16);
+    pools(g, [[1, 1, 2, 1], [1, 9, 2, 9], [14, 1, 15, 2], [14, 8, 15, 9], [18, 1, 18, 2], [18, 8, 18, 9]]);
   }, [
+    spout(15, 4), spout(15, 6),
     { t: 'wall', id: 'i3', kind: 'ice', col: 7, rows: [4, 5, 6] },
     { t: 'freeze', id: 'fz3', at: spots(8), tiles: block(9, 10) },
     { t: 'mound', id: 'mk13', col: 11, row: 8, real: true, key: true },
@@ -157,7 +168,7 @@
     intro: 'Home time! Use everything you have learned.',
     hint: 'Hint: fire for ice and wood. Ice for lava.',
   });
-  const h2 = room('H2', 'Cinder Village Party', g => { g.rect(5, 1, 6, 9, 'C'); divider(g, 14); g.rect(9, 1, 12, 1, 'L'); }, [
+  const h2 = room('H2', 'Cinder Village Party', g => { g.rect(5, 1, 6, 9, 'C'); divider(g, 14); g.rect(9, 1, 12, 1, 'L'); pools(g, [[1, 1, 2, 1], [1, 9, 2, 9], [12, 9, 13, 9], [16, 1, 18, 1], [16, 9, 18, 9]]); }, [
     { t: 'post', col: 7, row: 5, from: [2, 3, 4, 7], land: [8, 5], home: [4, 5], back: [7, 3, 9, 7] },
     { t: 'mound', id: 'ms', col: 9, row: 8, real: true, item: 'stone-spoon', found: 'Son dug up the stone spoon Grandma Flint lost in 1962!' },
     { t: 'npc', id: 'flint2', kind: 'flint', name: 'Grandma Flint', col: 11, row: 3, talk: () => ({ lines: ['Big Ember is napping in a bucket of snow. Hmph. Nicely done.', 'Ring the great bell with me, both of you, so the whole mountain hears!'] }) },

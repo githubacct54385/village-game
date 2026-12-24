@@ -24,6 +24,25 @@ function hiRes(canvas, w, h) {
   return ctx;
 }
 
+// The game screen is the 320x180 world with a strip above it (the goal) and below it (messages), so text
+// does not have to sit on the floor where the players walk and work.
+const VIEW = { top: 14, h: 204 };
+// The message box under the world. y is in world numbers: it starts just below the last walkable row.
+// text is a string (wrapped to two lines, smaller if it has to be) or a list of up to two ready-made lines.
+function messageBar(ctx, text, color, border) {
+  let size = 7.5, lines = Array.isArray(text) ? text : null;
+  while (!lines) {
+    ctx.font = UI_FONT(size);
+    const out = []; let cur = '';
+    for (const w of text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > 298 && cur) { out.push(cur); cur = w; } else cur = t; }
+    if (cur) out.push(cur);
+    if (out.length <= 2 || size <= 5.5) lines = out; else size -= 0.5;
+  }
+  ctx.font = UI_FONT(size);
+  panel(ctx, 6, 163, 308, 26, border);
+  lines.forEach((t, i) => label(ctx, t, 160, (lines.length === 1 ? 178.5 : 173.5) + i * 10.5, color || '#fffbe0'));
+}
+
 // ---------- shape helpers ----------
 function oval(ctx, cx, cy, rx, ry, color) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); ctx.fill();

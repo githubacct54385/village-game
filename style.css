@@ -1,10 +1,10 @@
 body { margin: 0; background: radial-gradient(ellipse at 50% 0%, #27345c 0%, #141a33 55%, #0c1022 100%) fixed #0c1022; color: #f4f1e8; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 8px 16px; gap: 6px; min-height: 100vh; box-sizing: border-box; }
 h1 { margin: 0; font-size: 22px; color: #ffe9a8; letter-spacing: 0.06em; text-shadow: 0 2px 0 #5a3a12, 0 0 14px rgba(255, 200, 90, 0.45); }
-/* The game fills the window, keeping 16:9. The 110px leaves room for the title and the footer line. */
-#stage { position: relative; container-type: inline-size; width: min(calc(100vw - 32px), calc((100vh - 110px) * 16 / 9)); aspect-ratio: 16 / 9; }
+/* The game fills the window, keeping its shape. The 110px leaves room for the title and the footer line. */
+#stage { position: relative; container-type: inline-size; width: min(calc(100vw - 32px), calc((100vh - 110px) * 320 / 204)); aspect-ratio: 320 / 204; }
 #game { width: 100%; height: 100%; border: 4px solid #c9a45c; border-radius: 12px; box-sizing: border-box; background: #0c1022; outline: none; box-shadow: 0 0 0 2px #3a2812, 0 14px 40px rgba(0, 0, 0, 0.55); }
 #overlay { position: absolute; inset: 0; background: #1a2448; border: 4px solid #c9a45c; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 0 0 2px #3a2812, 0 14px 40px rgba(0, 0, 0, 0.55); }
-#backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
+#backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .panel { position: relative; text-align: center; max-width: 60%; max-height: 94%; overflow: auto; padding: 0.8em 1.6em; font-size: clamp(12px, 1.7cqw, 28px); background: rgba(19, 24, 48, 0.86); border: 2px solid #c9a45c; border-radius: 1em; box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.45); box-sizing: border-box; }
 .panel h2 { margin: 0 0 0.8em; font-size: 1.8em; }
 .panel p { font-size: 1em; line-height: 1.5; margin: 0.5em 0; }
