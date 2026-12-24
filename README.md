@@ -56,7 +56,7 @@ Dad is strong (he pushes rocks and carries planks) and the son is small (he sque
 | Move | Arrow keys | W A S D |
 | Action / attack / swing | Right Shift or `/` (sword) | E (stick) |
 
-Esc or P pauses. **M opens the map** (also on the main menu). R resets the room if a rock or block gets stuck. **Blocks:** stand next to one, **hold your action key** to grab it (yellow corners show you can), then walk to push or pull. Let go to drop it. **Mini-bosses:** the son bonks to make them dizzy, then Dad swings his sword. A red circle warns of a slam almost three seconds ahead. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
+Esc or P pauses. **M opens the map** (also on the main menu). If a rock or block ends up in the wrong spot, ring the **brass bell** in that room and it goes back. **Blocks:** stand next to one, **hold your action key** to grab it (yellow corners show you can), then walk to push or pull. Let go to drop it. **Mini-bosses:** the son bonks to make them dizzy, then Dad swings his sword. A red circle warns of a slam almost three seconds ahead. Red arrows warn you a fish is coming from that side, at least two seconds ahead. Attack it before it reaches the raft! Halfway down the river there is a checkpoint, so a loss doesn't send you back to the start.
 
 ## Difficulty
 

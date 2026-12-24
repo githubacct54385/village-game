@@ -24,7 +24,7 @@ Every stage is playable start to finish with New Game, and each stage is also re
 - **Plates in the cave stay pressed** once triggered, to avoid a puzzle where one player is stuck holding a plate. In stage 1 the plate only works while something is on it.
 - **Difficulty only changes the raft run** so far. Easy is the default.
 - **Checkpoints:** stage 1 (entering the old bridge area) and the raft run (halfway). The other stages are short, so a restart is cheap.
-- **R resets the current room** if a rock gets stuck. The screen reminds you.
+- **No reset needed** (your rule, now in `AGENTS.md`): a brass bell in each room with a rock or block puts them back, ropes stay tied, and gates never close on anyone.
 - **Slimes** are in stages 1, 5 and 6. They are slow and bounce you away without hurting (no lives, no damage). Dad's sword pops them; the son's bonk puts them to sleep for 6 seconds. **Q:** should some fights need both of you, or is a mini-boss wanted at the end?
 - **The grappling hook** is in Chapter One (chest in stage 5, from your playtest feedback). Either of you can use it. Alexander said the son holds it (so only the son throws it; the rope then stays tied, and either of you can cross it in both directions). Dad's next tool is still to be picked: my suggestion is the spec's hammer for cracked rocks, to be built when you ask.
 - **Hidden switches:** a loose stone glints now and then. Swipe at it to find what it hides (stages 4 and 5). Each hides a new collectible, so there are now 7.
@@ -64,7 +64,7 @@ You played Chapter One in 5 to 7 minutes and asked for more and harder puzzles, 
 ## Third round: keys, blocks, mini-bosses, map, side quest
 All built from your list. Checked by script, not by hand.
 - **Locked door and key** (stage 4, new room "The Locked Shed"): the son digs up a key, then ACTION at the door. A compass behind it is a new collectible.
-- **Push and pull blocks** (stage 5, "The Block Hall"): hold ACTION next to a block to grab it (yellow corners and a hint show which blocks), walk to push or pull, let go to drop. The stone block is Dad's; the wooden box is stuck in a corner and must be pulled out. Press R if a block gets stuck.
+- **Push and pull blocks** (stage 5, "The Block Hall"): hold ACTION next to a block to grab it (yellow corners and a hint show which blocks), walk to push or pull, let go to drop. The stone block is Dad's; the wooden box is stuck in a corner and must be pulled out. Ring the brass bell if a block gets stuck.
 - **Mini-bosses** (Slime King in stage 6, Giant Crab on the road in stage 8): the son's bonk makes them dizzy for 5 seconds, then Dad's sword hits (3 hits). Every few seconds they warn with a red circle (almost 3 seconds) and slam; being hit only bounces you away. **Q:** easier or harder? The numbers (3 hits, 5 seconds dizzy, warning length) are easy to change.
 - **Map:** press M in the game, or Map on the main menu. Green stages are done, gold is where you are, "?" marks the side quest.
 - **Side quest, "The Lost Things"** (stage 8): bring the Fishmonger's grandfather's hat (stage 2) and the Baker's rolling pin (stage 3) back, in the same visit to the village, to earn the Village Medal. A **finished** side quest is now saved (save version 2, old version 1 files still import). A half-finished quest is still not remembered, since the items are kept anyway. You can turn in both things at different visits only within one visit to the village.

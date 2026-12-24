@@ -54,6 +54,7 @@ const Chapter1 = (() => {
     start: start(2, 5, 2, 6),
     ents: [
       { t: 'rock', col: 3, row: 5 },
+      { t: 'bell', col: 2, row: 9 },
       { t: 'slime', id: 'sl1', a: [5, 2], b: [9, 2], speed: 0.35 },
       { t: 'slime', id: 'sl2', a: [5, 8], b: [5, 3], speed: 0.3 },
       { t: 'plate', id: 'p1', col: 7, row: 5 },
@@ -203,6 +204,7 @@ const Chapter1 = (() => {
       { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A chest! A grappling hook! Son: press ACTION by a glowing post to zip across. The rope stays for Dad.' },
       { t: 'gate', id: 'g1', col: 9, rows: [5, 6, 7], by: ['p1'], latch: true },
       { t: 'rock', col: 11, row: 6 },
+      { t: 'bell', col: 11, row: 2 },
       { t: 'plate', id: 'p2', col: 15, row: 6, latch: true },
       { t: 'gate', id: 'g2', col: 17, rows: [5, 6, 7], by: ['p2'], latch: true },
       { t: 'exit', zone: [18, 5, 18, 7], to: 'J' },
@@ -248,6 +250,8 @@ const Chapter1 = (() => {
     }),
     start: start(2, 5, 2, 6),
     ents: [
+      { t: 'bell', col: 3, row: 2 },
+      { t: 'bell', col: 10, row: 2 },
       { t: 'block', id: 'bA', col: 5, row: 5, who: 'dad' },
       { t: 'block', id: 'bB', col: 14, row: 9, who: 'any' },
       { t: 'plate', id: 'pa', col: 12, row: 5, latch: true },

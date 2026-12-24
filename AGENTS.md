@@ -7,6 +7,14 @@ Together Tales is a two-player browser game for a parent and their 6-year-old, p
 - Run `npm test` before opening or updating a pull request. Add or update tests when you change saving, export or import.
 - Keep pull requests small and focused on one change.
 
+## Design rule: nobody gets stuck, nobody has to reset
+Resetting a room is bad game design. Every puzzle must give the players a way, inside the game world, to get back and try again. Do not rely on a reset key, reloading the page or starting the stage over.
+- Anything a player crosses one way must be crossable back (a tied rope, a second lever).
+- Anything that can be moved into a bad spot needs a way home (the brass bell puts rocks and blocks back).
+- A gate or door never closes on a player or an object.
+- Think through each player going first, going alone and going back, then test those orders.
+- The `R` key only works in `?test` runs, for developers. Do not show or mention it to players.
+
 ## Tech rules
 - Plain HTML, CSS and JavaScript. No build step, no framework, no runtime dependencies. The game must work when `index.html` is opened directly and when served by GitHub Pages.
 - Game code is in `src/` as classic scripts (not modules) so it also works from `file://`. Art is drawn in code in `src/art.js`; keep sprite functions separate so art can be swapped later.
