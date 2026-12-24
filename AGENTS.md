@@ -17,7 +17,7 @@ Resetting a room is bad game design. Every puzzle must give the players a way, i
 
 ## Tech rules
 - Plain HTML, CSS and JavaScript. No build step, no framework, no runtime dependencies. The game must work when `index.html` is opened directly and when served by GitHub Pages.
-- Game code is in `src/` as classic scripts (not modules) so it also works from `file://`. Art is drawn in code in `src/art.js`; keep sprite functions separate so art can be swapped later.
+- Game code is in `src/` as classic scripts (not modules) so it also works from `file://`. Art is drawn in code: characters and shared shapes in `src/art.js`, the painted ground and weather in `src/scenery.js`, the menu picture in `src/backdrop.js`. Keep sprite functions separate so art can be swapped later. The game works in a 320x180 world and is painted 4 times larger (`hiRes`), so draw with world numbers and fractions are fine. Looks only: nothing in drawing code may change what is solid or how a puzzle works.
 - The game runs on a fixed 60 steps per second, independent of screen refresh rate. Do not tie speed to frames drawn.
 - Warnings give at least 2 seconds of notice before any threat. Every new mechanic gets a first-time on-screen hint.
 

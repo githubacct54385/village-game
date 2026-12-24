@@ -11,7 +11,6 @@
     for (const s of screens) $(s).hidden = s !== name;
     $('game').hidden = name !== null;
     $('overlay').hidden = name === null;
-    $('game').hidden = name !== null ? true : false;
   }
   function note(text) { $('noteText').textContent = text; show('note'); }
   function toMenu() {
@@ -74,7 +73,7 @@
   $('mapBtn').onclick = () => {
     const cur = save ? save.stage : 1, have = (save && save.collectibles) || [];
     const done = Stages.LIST.map(x => x.id).filter(id => allDone() || id < cur);
-    GameMap.draw($('mapCanvas').getContext('2d'), { done, current: cur, quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
+    GameMap.draw(hiRes($('mapCanvas')), { done, current: cur, quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
     show('map');
   };
   $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };

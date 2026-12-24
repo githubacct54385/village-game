@@ -56,62 +56,70 @@ const PauseMenu = (() => {
     const text = (t, x, y, color, align) => { ctx.fillStyle = color || '#fffbe0'; ctx.textAlign = align || 'center'; ctx.fillText(t, x, y); ctx.textAlign = 'left'; };
     if (page === 'map') {
       GameMap.draw(ctx, info.map);
-      ctx.font = '7px monospace'; text(direct ? 'M or Esc: back to the game' : 'Esc: back', 6, 175, '#5a3a1a', 'left'); ctx.font = '8px monospace';
+      ctx.font = UI_FONT(6.5, true); text(direct ? 'M or Esc: back to the game' : 'Esc: back', 8, 173, '#5a3a1a', 'left'); ctx.font = UI_FONT(8);
       return;
     }
-    ctx.fillStyle = '#12162c'; ctx.fillRect(0, 0, 320, 180);
-    ctx.font = '12px monospace';
+    const bg = ctx.createLinearGradient(0, 0, 0, 180);
+    bg.addColorStop(0, '#1a2148'); bg.addColorStop(1, '#0d1024');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 320, 180);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % 316 + 2, (i * 53) % 176 + 2, i % 3 ? 0.6 : 1.1, i % 3 ? 0.6 : 1.1);
+    const title = t => { panel(ctx, 92, 6, 136, 19); ctx.font = UI_FONT(11, true); text(t, 160, 19.6, '#ffe36e'); };
+    const row = (y, x, w, on) => { pill(ctx, x, y - 9, w, 13, 6, on ? '#ffe36e' : 'rgba(255,255,255,0.07)'); if (on) { poly(ctx, [[x - 9, y - 6], [x - 3, y - 2.5], [x - 9, y + 1]], '#ffe36e'); poly(ctx, [[x + w + 9, y - 6], [x + w + 3, y - 2.5], [x + w + 9, y + 1]], '#ffe36e'); } };
     if (page === 'menu') {
-      text('PAUSED', 160, 24);
-      ctx.font = '9px monospace';
+      title('PAUSED');
+      ctx.font = UI_FONT(9, true);
       ITEMS.forEach(([, label], i) => {
-        const y = 44 + i * 14;
-        if (i === sel) { ctx.fillStyle = '#ffe36e'; ctx.fillRect(100, y - 9, 120, 13); }
+        const y = 41 + i * 14.5;
+        row(y, 96, 128, i === sel);
         text(label, 160, y, i === sel ? '#2b1d14' : '#fffbe0');
       });
-      ctx.font = '8px monospace';
-      if (info.goal) text(info.goal, 160, 132, '#ffe36e');
-      if (info.extra) text(info.extra, 160, 145, '#c6a8ff');
-      text('Up / down to choose, ACTION to pick, Esc to go back', 160, 170, '#a8a8c0');
+      ctx.font = UI_FONT(7.5);
+      if (info.goal) text(info.goal, 160, 137, '#ffe36e');
+      if (info.extra) text(info.extra, 160, 149, '#c6a8ff');
+      ctx.font = UI_FONT(7);
+      text('Up / down to choose, ACTION to pick, Esc to go back', 160, 172, '#a8a8c0');
     } else if (page === 'settings') {
-      text('Sound and keys', 160, 24);
-      ctx.font = '8px monospace';
+      title('Sound and keys');
+      ctx.font = UI_FONT(8, true);
       const o = Options.read();
       const rows = ['Music: ' + (o.music ? 'on' : 'off'), 'Sound effects: ' + (o.sounds ? 'on' : 'off'),
         'Keyboard: Dad ' + Options.controls('dad').label + ', Son ' + Options.controls('son').label];
       rows.forEach((label, i) => {
-        const y = 60 + i * 18;
-        if (i === item) { ctx.fillStyle = '#ffe36e'; ctx.fillRect(40, y - 9, 240, 13); }
+        const y = 60 + i * 20;
+        row(y, 44, 232, i === item);
         text(label, 160, y, i === item ? '#2b1d14' : '#fffbe0');
       });
+      ctx.font = UI_FONT(7);
       text('ACTION: change it   Esc: back', 160, 170, '#a8a8c0');
     } else if (page === 'inventory') {
-      text('Inventory', 160, 24);
-      ctx.font = '8px monospace';
+      title('Inventory');
+      ctx.font = UI_FONT(7.5);
       const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook', 'hammer', 'boots'].filter(t => (info.tools || []).includes(t)));
-      have.forEach((t, i) => text(TOOLS[t], 30, 44 + i * 13, '#fffbe0', 'left'));
-      if (info.keys > 0) text('Keys: ' + info.keys, 30, 44 + have.length * 13, '#ffd34d', 'left');
-      text('ACTION or Esc: back', 160, 170, '#a8a8c0');
+      panel(ctx, 16, 31, 288, 128);
+      have.forEach((t, i) => { oval(ctx, 27, 41.4 + i * 13, 2, 2, '#ffe36e'); text(TOOLS[t], 34, 44 + i * 13, '#fffbe0', 'left'); });
+      if (info.keys > 0) text('Keys: ' + info.keys, 34, 44 + have.length * 13, '#ffd34d', 'left');
+      ctx.font = UI_FONT(7);
+      text('ACTION or Esc: back', 160, 172, '#a8a8c0');
     } else {
       const ids = Object.keys(Chapter1.COLLECTIBLES), found = info.collectibles || [];
-      text('Collectibles ' + ids.filter(id => found.includes(id)).length + ' of ' + ids.length, 160, 18);
-      ctx.font = '8px monospace';
+      title('Found ' + ids.filter(id => found.includes(id)).length + ' of ' + ids.length);
       const half = Math.ceil(ids.length / 2);                           // two columns
-      ctx.font = '7px monospace';
+      ctx.font = UI_FONT(6.5);
+      const step = Math.min(13, 104 / Math.max(1, half - 1));
       ids.forEach((id, i) => {
-        const x = i < half ? 82 : 238, y = 34 + (i % half) * 13, has = found.includes(id);
-        if (i === item) { ctx.fillStyle = 'rgba(255,227,110,0.25)'; ctx.fillRect(x - 78, y - 8, 156, 11); }
+        const x = i < half ? 82 : 238, y = 36 + (i % half) * step, has = found.includes(id);
+        pill(ctx, x - 76, y - 7.5, 152, step - 1.2, 4, i === item ? 'rgba(255,227,110,0.3)' : 'rgba(255,255,255,0.05)');
         text(has ? Chapter1.COLLECTIBLES[id].name : '???', x, y, has ? '#9dffb0' : '#8a8aa0');
       });
       const sel2 = ids[item];
-      ctx.font = '7px monospace';
       const words = (found.includes(sel2) ? Chapter1.COLLECTIBLES[sel2].text : 'Not found yet. Keep exploring!').split(' ');
-      let line = '', y = 150;
-      for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 300 && line) { text(line, 160, y); y += 9; line = w; } else line = t; }
-      text(line, 160, y);
+      let line = '', y = 153;
+      for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 300 && line) { text(line, 160, y, '#ffe36e'); y += 8; line = w; } else line = t; }
+      text(line, 160, y, '#ffe36e');
       text('Up / down to look, ACTION or Esc: back', 160, 175, '#a8a8c0');
-      ctx.font = '8px monospace';
     }
+    ctx.font = UI_FONT(8);
   }
   return { ITEMS, open, key, draw, state: () => ({ page, sel, item }) };
 })();
