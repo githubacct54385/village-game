@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Chapter1 = require('../src/chapter1.js');
+require('../src/chapter2.js');   // adds Chapter Two's rooms, so the room checks cover them too
 const Stages = require('../src/stages.js');
 const Save = require('../src/save.js');
 
@@ -18,7 +19,7 @@ test('every stage with story content is in the stage list and marked ready', () 
 test('rooms are 20 by 11 and use only known tiles', () => {
   for (const { r } of rooms) {
     assert.equal(r.grid.length, ROWS, r.id);
-    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,bC]+$/, r.id); }
+    for (const row of r.grid) { assert.equal(row.length, COLS, r.id); assert.match(row, /^[TW.g#,bCVL]+$/, r.id); }
   }
 });
 
@@ -40,12 +41,12 @@ test('things are placed inside the room and not inside walls', () => {
   for (const { r } of rooms) for (const e of r.ents) {
     const cells = [];
     if (e.col !== undefined && e.row !== undefined) cells.push([e.col, e.row]);
-    if (e.t === 'gate' || e.t === 'tug' || e.t === 'door') for (const row of e.rows) cells.push([e.col, row]);
+    if (['gate', 'tug', 'door', 'wall', 'gloom'].includes(e.t)) for (const row of e.rows) cells.push([e.col, row]);
     if (e.t === 'slime' || e.t === 'boss') cells.push(e.a, e.b);
     if (e.t === 'post') cells.push(e.land);
     for (const [c, row] of cells) {
       assert.ok(c >= 0 && c < COLS && row >= 0 && row < ROWS, r.id + ' ' + e.t);
-      if (e.t !== 'crate') assert.ok(!'TWC#'.includes(r.grid[row][c]), r.id + ' ' + e.t + ' at ' + c + ',' + row + ' is on ' + r.grid[row][c]);
+      if (e.t !== 'crate') assert.ok(!'TWCV#'.includes(r.grid[row][c]), r.id + ' ' + e.t + ' at ' + c + ',' + row + ' is on ' + r.grid[row][c]);
     }
   }
 });
@@ -145,7 +146,7 @@ test('every collectible is in the save list and has a description', () => {
   for (const id of Save.COLLECTIBLES) assert.ok(Chapter1.COLLECTIBLES[id].name && Chapter1.COLLECTIBLES[id].text, id);
   const placed = new Set();
   for (const { r } of rooms) for (const e of r.ents) if (e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]) placed.add(e.id);
-  placed.add('duck'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown');   // found by digging and by net, not lying on the ground
+  placed.add('duck'); placed.add('stone-spoon'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown');   // found by digging and by net, not lying on the ground
   assert.deepEqual([...placed].sort(), Save.COLLECTIBLES.slice().sort());
 });
 
@@ -154,6 +155,8 @@ function reach(r, who) {
   const open = (c, row) => {
     if (c < 0 || row < 0 || c >= COLS || row >= ROWS) return false;
     const ch = r.grid[row][c];
+    const covered = e => (e.t === 'build' || e.t === 'freeze' || e.t === 'pillar') && e.tiles.some(([a, b]) => a === c && b === row);
+    if (ch === 'V') return r.ents.some(covered);
     if (ch === 'g') return who === 'son';
     if (ch === 'W') return r.ents.some(e => e.t === 'build' && e.tiles.some(([a, b]) => a === c && b === row));
     return !'T#'.includes(ch);

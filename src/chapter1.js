@@ -418,6 +418,6 @@ const Chapter1 = (() => {
     'singing-shell': { name: 'A shell that hums', text: 'Hold it to your ear. It hums a song the fish made up.' },
   };
 
-  return { TILE, OY, COLS, ROWS, px, py, stages, COLLECTIBLES };
+  return { TILE, OY, COLS, ROWS, px, py, grid, stages, COLLECTIBLES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Chapter1;

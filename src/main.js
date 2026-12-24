@@ -23,12 +23,15 @@
     $('continue').disabled ? $('newgame').focus() : $('continue').focus();
   }
   const stopAll = () => { Adventure.stop(); Raft.stop(); };
-  const chapterDone = () => !!(save && save.stage === 8 && save.checkpoint === 1);
+  const chapterDone = () => !!(save && (save.stage > 8 || (save.stage === 8 && save.checkpoint === 1)));
+  const allDone = () => !!(save && save.stage === 13 && save.checkpoint === 1);
   // replay = playing a stage again from Chapter Select: finishing it goes back there, and progress is not rewound.
   let replay = false;
   function inventory(stageId, test) {
     if (test) { const g = Stages.byId(stageId).grants; return { tools: g.tools, helped: g.helped, collectibles: [], quests: [] }; }
-    return { tools: save.tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests };
+    // Chapter Two always gets the tools it needs, so a save that is missing one can never be stuck.
+    const tools = stageId > 8 ? [...new Set(save.tools.concat(Stages.byId(stageId).grants.tools))] : save.tools;
+    return { tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests };
   }
   function play(stageId, fromCheckpoint, test, isReplay) {
     if (!Stages.byId(stageId) || !Stages.byId(stageId).ready) { note('That stage is not built yet.'); return; }
@@ -43,11 +46,11 @@
     if (replay) { buildSelect(); show('select'); return; }
     play(save.stage, false, false);
   }
-  function update(fn) { save = fn(save || Save.blank()); Save.write(save); }
+  function update(fn) { save = fn(save || Save.blank()); save.chapter = save.stage > 8 ? 2 : 1; Save.write(save); }
 
   function buildSelect() {
     const list = $('selectList'); list.textContent = '';
-    for (const st of Stages.LIST) {
+    for (const st of Stages.LIST.filter(x => x.id <= Math.max(8, save.stage))) {
       const b = document.createElement('button');
       b.textContent = 'Stage ' + st.id + ': ' + st.name;
       b.onclick = () => play(st.id, false, false, true);
@@ -70,8 +73,8 @@
   }
   $('mapBtn').onclick = () => {
     const cur = save ? save.stage : 1, have = (save && save.collectibles) || [];
-    const done = Stages.LIST.map(x => x.id).filter(id => chapterDone() || id < cur);
-    GameMap.draw($('mapCanvas').getContext('2d'), { done, current: cur, quest: !(save && save.quests.includes('lost-things')) && cur >= 8, got: have.length, total: Save.COLLECTIBLES.length });
+    const done = Stages.LIST.map(x => x.id).filter(id => allDone() || id < cur);
+    GameMap.draw($('mapCanvas').getContext('2d'), { done, current: cur, quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
     show('map');
   };
   $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };
@@ -94,6 +97,7 @@
       const c = Options.controls(who);
       $(who + 'Move').textContent = c.label === 'ARROWS' ? 'Arrow keys' : 'W A S D';
       $(who + 'Act').textContent = c.label === 'ARROWS' ? 'Right Shift or /' : 'E';
+      if (who === 'dad') $('dadMode').textContent = c.label === 'ARROWS' ? 'Enter' : 'Q';
     }
   }
 
@@ -137,14 +141,19 @@
   Adventure.hooks.onCollect = id => update(v => { if (!v.collectibles.includes(id)) v.collectibles.push(id); return v; });
   Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : v.helped; if (!l.includes(id)) l.push(id); return v; });
   Adventure.hooks.onComplete = id => {
-    if (!replay && !chapterDone()) update(v => Object.assign(v, { stage: id + 1, checkpoint: 0 }));
+    if (!replay && save.stage === id) update(v => Object.assign(v, { stage: id + 1, checkpoint: 0 }));
     afterStage(id);
   };
-  Adventure.hooks.onFinish = () => { update(v => Object.assign(v, { stage: 8, checkpoint: 1 })); toMenu(); };
+  // Finishing Chapter One moves the family on to Chapter Two. Replays never move progress backwards.
+  Adventure.hooks.onFinish = id => {
+    if (!replay && save.stage === id) update(v => Object.assign(v, id === 8 ? { stage: 9, checkpoint: 0 } : { checkpoint: 1 }));
+    toMenu();
+  };
   Adventure.hooks.onExit = () => { if (replay) { buildSelect(); show('select'); } else toMenu(); };
 
   $('continue').onclick = () => {
-    if (chapterDone()) { buildSelect(); show('select'); return; }
+    if (allDone()) { buildSelect(); show('select'); return; }
+    if (save && save.stage === 8 && save.checkpoint === 1) update(v => Object.assign(v, { stage: 9, checkpoint: 0 }));   // finished Chapter One in an earlier version
     const st = Stages.byId(save && save.stage) && Stages.byId(save.stage).ready ? save.stage : Stages.firstPlayable().id;
     play(st, !!(save && save.checkpoint), false);
   };
