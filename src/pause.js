@@ -2,7 +2,8 @@
 // Drawn on the game canvas and driven by either player's keys, so no mouse is needed.
 // The adventure and the raft run both use it.
 const PauseMenu = (() => {
-  const ITEMS = [['resume', 'Keep playing'], ['map', 'Map'], ['inventory', 'Inventory'], ['collectibles', 'Collectibles'], ['quit', 'Main menu']];
+  const ITEMS = [['resume', 'Keep playing'], ['map', 'Map'], ['inventory', 'Inventory'], ['collectibles', 'Collectibles'], ['settings', 'Sound and keys'], ['quit', 'Main menu']];
+  const SETTINGS = ['music', 'sounds', 'swap'];
   const UP = ['KeyW', 'ArrowUp'], DOWN = ['KeyS', 'ArrowDown'], PICK = ['KeyE', 'ShiftRight', 'Slash', 'Enter'], BACK = ['Escape', 'KeyP'];
   const TOOLS = {
     sword: "Dad's sword: swipes slimes and bosses",
@@ -33,6 +34,13 @@ const PauseMenu = (() => {
       }
       return null;
     }
+    if (page === 'settings') {
+      if (UP.includes(code)) item = (item + SETTINGS.length - 1) % SETTINGS.length;
+      else if (DOWN.includes(code)) item = (item + 1) % SETTINGS.length;
+      else if (PICK.includes(code)) Options.flip(SETTINGS[item]);
+      else if (BACK.includes(code)) return toMenuPage();
+      return null;
+    }
     if (page === 'collectibles' && items) {
       if (UP.includes(code)) { item = (item + items - 1) % items; return null; }
       if (DOWN.includes(code)) { item = (item + 1) % items; return null; }
@@ -55,7 +63,7 @@ const PauseMenu = (() => {
       text('PAUSED', 160, 24);
       ctx.font = '9px monospace';
       ITEMS.forEach(([, label], i) => {
-        const y = 46 + i * 15;
+        const y = 44 + i * 14;
         if (i === sel) { ctx.fillStyle = '#ffe36e'; ctx.fillRect(100, y - 9, 120, 13); }
         text(label, 160, y, i === sel ? '#2b1d14' : '#fffbe0');
       });
@@ -63,6 +71,18 @@ const PauseMenu = (() => {
       if (info.goal) text(info.goal, 160, 132, '#ffe36e');
       if (info.extra) text(info.extra, 160, 145, '#c6a8ff');
       text('Up / down to choose, ACTION to pick, Esc to go back', 160, 170, '#a8a8c0');
+    } else if (page === 'settings') {
+      text('Sound and keys', 160, 24);
+      ctx.font = '8px monospace';
+      const o = Options.read();
+      const rows = ['Music: ' + (o.music ? 'on' : 'off'), 'Sound effects: ' + (o.sounds ? 'on' : 'off'),
+        'Keyboard: Dad ' + Options.controls('dad').label + ', Son ' + Options.controls('son').label];
+      rows.forEach((label, i) => {
+        const y = 60 + i * 18;
+        if (i === item) { ctx.fillStyle = '#ffe36e'; ctx.fillRect(40, y - 9, 240, 13); }
+        text(label, 160, y, i === item ? '#2b1d14' : '#fffbe0');
+      });
+      text('ACTION: change it   Esc: back', 160, 170, '#a8a8c0');
     } else if (page === 'inventory') {
       text('Inventory', 160, 24);
       ctx.font = '8px monospace';
@@ -75,8 +95,8 @@ const PauseMenu = (() => {
       text('Collectibles ' + ids.filter(id => found.includes(id)).length + ' of ' + ids.length, 160, 18);
       ctx.font = '8px monospace';
       ids.forEach((id, i) => {
-        const y = 32 + i * 11, has = found.includes(id);
-        if (i === item) { ctx.fillStyle = 'rgba(255,227,110,0.25)'; ctx.fillRect(12, y - 8, 296, 11); }
+        const y = 30 + i * 9, has = found.includes(id);
+        if (i === item) { ctx.fillStyle = 'rgba(255,227,110,0.25)'; ctx.fillRect(12, y - 7, 296, 9); }
         text(has ? Chapter1.COLLECTIBLES[id].name : '???', 160, y, has ? '#9dffb0' : '#8a8aa0');
       });
       const sel2 = ids[item];

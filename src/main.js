@@ -18,6 +18,7 @@
     stopAll();
     $('continue').disabled = !save;
     $('selectBtn').hidden = !chapterDone();
+    Sound.music('village');
     show('menu');
     $('continue').disabled ? $('newgame').focus() : $('continue').focus();
   }
@@ -80,7 +81,21 @@
     document.querySelectorAll('#difficulty button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === cur)));
   }
   document.querySelectorAll('#difficulty button').forEach(b => b.onclick = () => { Options.setDifficulty(b.dataset.level); renderDifficulty(); });
-  $('optionsBtn').onclick = () => { renderDifficulty(); show('options'); };
+  function renderSettings() {
+    const o = Options.read(), onOff = v => (v ? 'on' : 'off');
+    const labels = { music: 'Music: ' + onOff(o.music), sounds: 'Sound effects: ' + onOff(o.sounds), swap: 'Keyboard: Dad ' + Options.controls('dad').label + ', Son ' + Options.controls('son').label };
+    document.querySelectorAll('#settings button').forEach(b => { b.textContent = labels[b.dataset.key]; });
+  }
+  document.querySelectorAll('#settings button').forEach(b => b.onclick = () => { Options.flip(b.dataset.key); renderSettings(); });
+  $('optionsBtn').onclick = () => { renderDifficulty(); renderSettings(); show('options'); };
+  // The Controls screen shows whoever has which side.
+  function renderControls() {
+    for (const who of ['dad', 'son']) {
+      const c = Options.controls(who);
+      $(who + 'Move').textContent = c.label === 'ARROWS' ? 'Arrow keys' : 'W A S D';
+      $(who + 'Act').textContent = c.label === 'ARROWS' ? 'Right Shift or /' : 'E';
+    }
+  }
 
   function buildTestMenu() {
     const list = $('stageList'); list.textContent = '';
@@ -137,7 +152,7 @@
     if (save && !confirm('Start over? Your saved game will be replaced.')) return;
     save = Save.blank(); Save.write(save); play(Stages.firstPlayable().id, false, false);
   };
-  $('controlsBtn').onclick = () => show('controls');
+  $('controlsBtn').onclick = () => { renderControls(); show('controls'); };
   $('creditsBtn').onclick = () => show('credits');
   document.querySelectorAll('.back').forEach(b => b.onclick = toMenu);
 

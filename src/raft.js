@@ -6,9 +6,11 @@ const CENTER_X = 160, CENTER_Y = 135;
 const RAFT_MAX = 10;
 const HOLES = [[128, 126], [168, 142], [192, 124], [146, 146], [206, 140]];
 
-const dadP = { x: 138, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: dad, label: 'ARROWS', keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], actName: 'R-SHIFT or /' };
-const sonP = { x: 182, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: son, label: 'WASD', keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], actName: 'E' };
+const dadP = { x: 138, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: dad, who: 'dad' };
+const sonP = { x: 182, y: 140, cool: 0, swipe: 0, dx: 0, dy: 0, sprite: son, who: 'son' };
 const players = [dadP, sonP];
+const applyControls = () => { for (const p of players) Object.assign(p, Options.controls(p.who)); };
+applyControls();
 
 let KEYS = {};
 let fish = [];
@@ -42,14 +44,14 @@ function reset(fromCheckpoint) {
 
 function swipe(p) {
   if (p.cool > 0 || state !== 'play') return;
-  p.cool = 22; p.swipe = 12; p.swFx = p.x < CENTER_X ? 1 : -1;
+  Sound.play('swing'); p.cool = 22; p.swipe = 12; p.swFx = p.x < CENTER_X ? 1 : -1;
   let nearest = 1e9;
   for (const fsh of fish) if (!fsh.knocked && fsh.wait <= 0 && Math.abs(fsh.x - p.x) < nearest) { nearest = Math.abs(fsh.x - p.x); p.swFx = fsh.x >= p.x ? 1 : -1; }
   for (const fsh of fish) {
     if (fsh.knocked || fsh.wait > 0) continue;
     const dx = fsh.x - p.x, dy = fsh.y - p.y;
     if (Math.abs(dx) < REACH_X && Math.abs(dy) < REACH_Y) {
-      fsh.knocked = true;
+      fsh.knocked = true; Sound.play('bonk');
       fsh.vx = (dx >= 0 ? 1 : -1) * 3;
       score++;
     }
@@ -64,7 +66,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat) return;
   if (paused) {                                            // the pause menu takes every key while it is open
     const act = PauseMenu.key(e.code);
-    if (act === 'resume') paused = false;
+    if (act === 'resume') { paused = false; applyControls(); }
     else if (act === 'quit') { paused = false; running = false; hooks.onExit(); }
     return;
   }
@@ -122,7 +124,7 @@ function update() {
       knocked: false,
       vx: 0,
       phase: Math.random() * 6,
-      wait: WARN_FRAMES,
+      wait: (Sound.play('warn'), WARN_FRAMES),
       side: fromLeft ? -1 : 1,
       dead: false
     });
@@ -138,7 +140,7 @@ function update() {
       fsh.y += Math.sin(f / 15 + fsh.phase) * 0.25;
       if (Math.abs(fsh.x - CENTER_X) < 50 && Math.abs(fsh.y - CENTER_Y) < 16) {
         raft = Math.max(0, raft - 1);
-        shake = 12;
+        shake = 12; Sound.play('splash'); Sound.play('hurt');
         splash.push({ x: fsh.x, y: fsh.y, t: 20 });
         fsh.dead = true;
       }
@@ -148,11 +150,11 @@ function update() {
   splash.forEach(s => s.t--);
   splash = splash.filter(s => s.t > 0);
 
-  if (f === CHECKPOINT_AT && !usedCheckpoint) { lastHalf = true; if (!testRun) hooks.onCheckpoint(); banner2 = testRun ? 'Checkpoint reached (test run, not saved)' : 'Checkpoint saved!'; banner2T = 120; }
+  if (f === CHECKPOINT_AT && !usedCheckpoint) { lastHalf = true; if (!testRun) hooks.onCheckpoint(); banner2 = testRun ? 'Checkpoint reached (test run, not saved)' : 'Checkpoint saved!'; banner2T = 120; Sound.play('solved'); }
   if (f >= CHECKPOINT_AT) lastHalf = true;
   if (banner2T > 0) banner2T--;
-  if (f >= FINISH_AT) { state = 'won'; if (!testRun) hooks.onWin(score); return; }
-  if (raft <= 0) state = 'over';
+  if (f >= FINISH_AT) { state = 'won'; Sound.play('victory'); if (!testRun) hooks.onWin(score); return; }
+  if (raft <= 0) { state = 'over'; Sound.play('wrong'); }
 }
 
 function drawWater() {
@@ -332,12 +334,12 @@ function drawIntro() {
   scene.font = '12px monospace';
   scene.fillText('RAFT RUN', W / 2, 40);
   scene.font = '9px monospace';
-  scene.fillText('Dad: arrows to move, Right Shift or / to attack', W / 2, 62);
-  scene.fillText('Son: WASD to move, E to attack', W / 2, 76);
+  scene.fillText('Dad: ' + dadP.label + ' to move, ' + dadP.actName + ' to attack', W / 2, 62);
+  scene.fillText('Son: ' + sonP.label + ' to move, ' + sonP.actName + ' to attack', W / 2, 76);
   scene.fillText('Red arrows = a fish is coming that side', W / 2, 96);
   scene.fillText('Attack fish before they hit the raft', W / 2, 110);
   scene.fillStyle = '#ffe36e';
-  scene.fillText('Press E or SHIFT to start', W / 2, 130);
+  scene.fillText('Press ACTION to start', W / 2, 130);
   scene.fillText('Esc or P pauses', W / 2, 146);
   scene.textAlign = 'left';
 }
@@ -350,7 +352,7 @@ function drawOver() {
   scene.font = '11px monospace';
   scene.fillText('The raft is sunk!', W / 2, 80);
   scene.font = '9px monospace';
-  scene.fillText(usedCheckpoint || lastHalf ? 'Press E or SHIFT to restart from the checkpoint' : 'Press E or SHIFT to try again', W / 2, 100);
+  scene.fillText(usedCheckpoint || lastHalf ? 'Press ACTION to restart from the checkpoint' : 'Press ACTION to try again', W / 2, 100);
   scene.fillText('Press M for the menu', W / 2, 114);
   scene.textAlign = 'left';
 }
@@ -361,7 +363,7 @@ function drawWon() {
   scene.font = '11px monospace'; scene.fillText('You made it down the river!', W / 2, 74);
   scene.font = '9px monospace';
   scene.fillText('Fish fended off: ' + score, W / 2, 92);
-  scene.fillText(testRun ? 'Press E or SHIFT to go back to the menu' : 'Press E or SHIFT to go on', W / 2, 110);
+  scene.fillText(testRun ? 'Press ACTION to go back to the menu' : 'Press ACTION to go on', W / 2, 110);
   scene.textAlign = 'left';
 }
 
@@ -396,7 +398,7 @@ const Raft = {
   start(fromCheckpoint, test, inventory) {
     testRun = !!test;
     raftInv = inventory || { tools: [], collectibles: [], quests: [] };
-    applyDifficulty();
+    applyDifficulty(); applyControls(); Sound.music('raft');
     KEYS = {}; paused = false; lastHalf = !!fromCheckpoint;
     reset(fromCheckpoint);
     if (!fromCheckpoint) state = 'intro';

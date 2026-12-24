@@ -1,4 +1,4 @@
-// Options (difficulty) and the raft run's difficulty tables.
+// Options (difficulty, music, sounds, keyboard sides) and the raft run's difficulty tables.
 // Options are kept apart from the save file, so they are not part of export and import.
 const Options = (() => {
   const KEY = 'villageGame.options';
@@ -13,19 +13,33 @@ const Options = (() => {
     hard:   { fishSpeed: 0.9, rapidsSpeed: 1.3,  warn: 120, reachX: 28, reachY: 18, spawn: 100, rapidsSpawn: 65 },
   };
 
+  // The two halves of the keyboard. Dad has the right half and the son the left, unless the family swaps them.
+  const SIDES = {
+    left: { keys: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }, act: ['KeyE'], label: 'WASD', actName: 'E' },
+    right: { keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }, act: ['ShiftRight', 'Slash'], label: 'ARROWS', actName: 'R-SHIFT or /' },
+  };
+
   function clean(v) { return LEVELS.includes(v) ? v : DEFAULT; }
-  function difficulty() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(KEY));
-      return clean(raw && raw.difficulty);
-    } catch (e) { return DEFAULT; }
+  // Everything stored, with anything odd replaced by the default.
+  function read() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* blocked or damaged: use the defaults */ }
+    const own = k => !!raw && typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, k) ? raw[k] : undefined;
+    return { difficulty: clean(own('difficulty')), music: own('music') !== false, sounds: own('sounds') !== false, swap: own('swap') === true };
   }
-  function setDifficulty(level) {
-    try { localStorage.setItem(KEY, JSON.stringify({ difficulty: clean(level) })); return true; } catch (e) { return false; }
+  function write(change) {
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign(read(), change))); return true; } catch (e) { return false; }
   }
+  const difficulty = () => read().difficulty;
+  const setDifficulty = level => write({ difficulty: clean(level) });
+  // key = 'music', 'sounds' or 'swap'
+  const flip = key => (['music', 'sounds', 'swap'].includes(key) ? write({ [key]: !read()[key] }) : false);
+  // Which keys 'dad' or 'son' uses right now.
+  const controls = who => SIDES[(who === 'dad') !== read().swap ? 'right' : 'left'];
+
   function raft(level) { return RAFT[clean(level === undefined ? difficulty() : level)]; }
 
-  return { LEVELS, DEFAULT, RAFT, difficulty, setDifficulty, raft, clean };
+  return { LEVELS, DEFAULT, RAFT, difficulty, setDifficulty, raft, clean, read, flip, controls };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Options;
