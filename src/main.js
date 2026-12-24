@@ -1,7 +1,7 @@
 // Menu and screens. The game itself is in adventure.js (stages 1 to 6 and 8) and raft.js (stage 7).
 (() => {
   const $ = id => document.getElementById(id);
-  const screens = ['menu', 'options', 'testmenu', 'select', 'collectibles', 'controls', 'credits', 'import', 'note'];
+  const screens = ['menu', 'options', 'testmenu', 'select', 'collectibles', 'map', 'controls', 'credits', 'import', 'note'];
   // Add ?test to the address to see the test menu. Test runs never touch the saved game.
   const TEST = new URLSearchParams(location.search).has('test');
   let save = Save.load();
@@ -26,8 +26,8 @@
   // replay = playing a stage again from Chapter Select: finishing it goes back there, and progress is not rewound.
   let replay = false;
   function inventory(stageId, test) {
-    if (test) { const g = Stages.byId(stageId).grants; return { tools: g.tools, helped: g.helped, collectibles: [] }; }
-    return { tools: save.tools, helped: save.helped, collectibles: save.collectibles };
+    if (test) { const g = Stages.byId(stageId).grants; return { tools: g.tools, helped: g.helped, collectibles: [], quests: [] }; }
+    return { tools: save.tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests };
   }
   function play(stageId, fromCheckpoint, test, isReplay) {
     if (!Stages.byId(stageId) || !Stages.byId(stageId).ready) { note('That stage is not built yet.'); return; }
@@ -67,6 +67,12 @@
       row.appendChild(name); row.appendChild(text); list.appendChild(row);
     }
   }
+  $('mapBtn').onclick = () => {
+    const cur = save ? save.stage : 1, have = (save && save.collectibles) || [];
+    const done = Stages.LIST.map(x => x.id).filter(id => chapterDone() || id < cur);
+    GameMap.draw($('mapCanvas').getContext('2d'), { done, current: cur, quest: !(save && save.quests.includes('lost-things')) && cur >= 8, got: have.length, total: Save.COLLECTIBLES.length });
+    show('map');
+  };
   $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };
 
   function renderDifficulty() {
@@ -114,7 +120,7 @@
 
   Adventure.hooks.onCheckpoint = id => { if (!replay) update(v => Object.assign(v, { stage: id, checkpoint: 1 })); };
   Adventure.hooks.onCollect = id => update(v => { if (!v.collectibles.includes(id)) v.collectibles.push(id); return v; });
-  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : v.helped; if (!l.includes(id)) l.push(id); return v; });
+  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : v.helped; if (!l.includes(id)) l.push(id); return v; });
   Adventure.hooks.onComplete = id => {
     if (!replay && !chapterDone()) update(v => Object.assign(v, { stage: id + 1, checkpoint: 0 }));
     afterStage(id);
@@ -158,7 +164,7 @@
       $('previewText').textContent =
         'Chapter ' + pending.chapter + ', stage ' + pending.stage +
         ' · tools: ' + (pending.tools.length || 'none') +
-        ' · collectibles: ' + pending.collectibles.length + ' of ' + Save.COLLECTIBLES.length;
+        ' · collectibles: ' + pending.collectibles.length + ' of ' + Save.COLLECTIBLES.length + ' · side quests done: ' + pending.quests.length;
       $('importPreview').hidden = false;
     };
     r.onerror = () => { $('importErr').textContent = 'Could not read that file.'; };

@@ -40,8 +40,8 @@ test('things are placed inside the room and not inside walls', () => {
   for (const { r } of rooms) for (const e of r.ents) {
     const cells = [];
     if (e.col !== undefined && e.row !== undefined) cells.push([e.col, e.row]);
-    if (e.t === 'gate' || e.t === 'tug') for (const row of e.rows) cells.push([e.col, row]);
-    if (e.t === 'slime') cells.push(e.a, e.b);
+    if (e.t === 'gate' || e.t === 'tug' || e.t === 'door') for (const row of e.rows) cells.push([e.col, row]);
+    if (e.t === 'slime' || e.t === 'boss') cells.push(e.a, e.b);
     if (e.t === 'post') cells.push(e.land);
     for (const [c, row] of cells) {
       assert.ok(c >= 0 && c < COLS && row >= 0 && row < ROWS, r.id + ' ' + e.t);
@@ -69,6 +69,36 @@ test('grappling posts land on open ground and start on open ground', () => {
   }
 });
 
+test('boss routes are open straight lines, with a warning that lasts over two seconds', () => {
+  let bosses = 0;
+  for (const { r } of rooms) for (const e of r.ents.filter(x => x.t === 'boss')) {
+    bosses++;
+    assert.equal(e.a[1], e.b[1], r.id + ' boss walks along one row');
+    for (let c = e.a[0]; c <= e.b[0]; c++) assert.ok(!'TWC#g'.includes(r.grid[e.a[1]][c]), r.id + ' boss path ' + c);
+    assert.ok(e.hp >= 1 && e.hp <= 4 && e.speed <= 0.6);
+    assert.ok(r.ents.some(x => x.t === 'exit' && x.need), r.id + ' the way on stays closed until the boss is beaten');
+  }
+  assert.ok(bosses >= 2);
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'adventure.js'), 'utf8');
+  const tt = +src.match(/bo\.tt = (\d+)/)[1];
+  assert.ok(tt >= 120, 'the slam warning is at least 2 seconds (60 steps per second)');
+});
+
+test('locked doors have a key to find, and blocks have plates and enough of them', () => {
+  for (const { r } of rooms) {
+    const doors = r.ents.filter(e => e.t === 'door');
+    if (doors.length) assert.ok(r.ents.some(e => e.t === 'mound' && e.key), r.id + ' a key is buried somewhere');
+    const blocks = r.ents.filter(e => e.t === 'block'), plates = r.ents.filter(e => e.t === 'plate');
+    if (blocks.length) assert.ok(blocks.length >= plates.length, r.id + ' enough blocks for the plates');
+    for (const b of blocks) assert.ok(['dad', 'any'].includes(b.who));
+  }
+});
+
+test('the map has a spot for every stage', () => {
+  const GameMap = require('../src/map.js');
+  assert.deepEqual(Object.keys(GameMap.NODES).map(Number).sort(), Stages.LIST.map(s => s.id).sort());
+});
+
 test('ids used by gates, plates and levers match up', () => {
   for (const { r } of rooms) {
     const plates = r.ents.filter(e => e.t === 'plate').map(e => e.id);
@@ -90,7 +120,7 @@ test('every collectible is in the save list and has a description', () => {
   for (const id of Save.COLLECTIBLES) assert.ok(Chapter1.COLLECTIBLES[id].name && Chapter1.COLLECTIBLES[id].text, id);
   const placed = new Set();
   for (const { r } of rooms) for (const e of r.ents) if (e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]) placed.add(e.id);
-  placed.add('duck'); placed.add('fishing-hat');   // found by digging and by net, not lying on the ground
+  placed.add('duck'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown');   // found by digging and by net, not lying on the ground
   assert.deepEqual([...placed].sort(), Save.COLLECTIBLES.slice().sort());
 });
 

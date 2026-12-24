@@ -156,10 +156,33 @@ const Chapter1 = (() => {
       { t: 'npc', id: 'fm3', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 14, row: 3, cart: false, talk: s => ({
         lines: s.flags.lantern ? ['An old lantern! That might light up the dark cave past the water.', 'My grandpa said a loose stone by the south trees hides a golden fish. Swipe at things that glint!'] : ['The storm buried all kinds of things! Try the shovel on the sparkly spots. The little one is the best digger.'],
       }) },
-      { t: 'exit', zone: [18, 4, 19, 6], to: 'done', need: s => s.flags.lantern, msg: 'Dig up the sparkly spot first!' },
+      { t: 'exit', zone: [18, 4, 19, 6], to: 'L', need: s => s.flags.lantern, msg: 'Dig up the sparkly spot first!' },
     ],
     goal: s => s.flags.lantern ? 'Goal: head to the cave (right edge)' : 'Goal: dig the sparkly mound (Son: ACTION)',
     intro: 'Back at the old bridge meadow. Something sparkles in the dirt!',
+  };
+
+
+  // ---------------------------------------------------------------- Stage 4, second room (the locked shed)
+  const s4L = {
+    id: 'L', name: 'The Locked Shed',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(13, 1, 13, 9, 'T'); rect(13, 4, 13, 6, '.'); rect(19, 4, 19, 6, '.');
+      trees(set, [[3, 2], [3, 8], [9, 9], [16, 2], [16, 8]]);
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'mound', id: 'mk', col: 5, row: 3, real: true, key: true },
+      { t: 'mound', id: 'mj1', col: 5, row: 8, joke: 'Just a worm. It waves at you.' },
+      { t: 'mound', id: 'mj2', col: 8, row: 6, joke: 'A very old teaspoon. Fancy!' },
+      { t: 'slime', id: 'sl4', a: [10, 2], b: [10, 8], speed: 0.3 },
+      { t: 'door', id: 'shed', col: 13, rows: [4, 5, 6] },
+      { t: 'pickup', id: 'old-compass', col: 16, row: 5 },
+      { t: 'exit', zone: [17, 4, 18, 6], to: 'done', need: s => s.flags.shed, msg: 'The shed door is locked. Find a key!' },
+    ],
+    goal: s => s.flags.shed ? 'Goal: both go through the shed door' : ((s.keys || 0) > 0 ? 'Goal: take the key to the locked door' : 'Goal: dig for a key (Son: ACTION)'),
+    intro: 'A locked door! Keys are buried nearby. Son digs, then ACTION at the door with the key.',
+    hint: 'Hint: the little one digs the sparkly mounds. One of them hides a key.',
   };
 
   // ---------------------------------------------------------------- Stage 5 (dark cave)
@@ -207,11 +230,35 @@ const Chapter1 = (() => {
       { t: 'slime', id: 'sj2', a: [15, 1], b: [15, 3], speed: 0.3, purple: true },
       { t: 'secret', id: 's5', col: 10, row: 9, msg: 'Crack! A loose rock was a hidden switch. A crystal glows!' },
       { t: 'pickup', id: 'glow-crystal', col: 11, row: 9, hidden: 's5' },
-      { t: 'exit', zone: [17, 4, 18, 6], to: 'done' },
+      { t: 'exit', zone: [17, 4, 18, 6], to: 'M' },
     ],
     goal: s => s.gateOpen.gx ? 'Goal: hook across, then both go through the door' : 'Goal: hook across the gaps and step on the plate',
     intro: 'A deep chasm! Son throws the grappling hook at a glowing post. Then Dad grabs the rope!',
     hint: 'Hint: Son hooks across first, then Dad follows. Step on the plate, then hook on.',
+  };
+
+
+  // ---------------------------------------------------------------- Stage 5, third room (push and pull blocks)
+  const s5M = {
+    id: 'M', name: 'The Block Hall',
+    grid: grid(',', '#', ({ set, rect }) => {
+      rect(8, 1, 8, 9, '#'); rect(8, 4, 8, 6, ',');
+      rect(15, 1, 15, 9, '#'); rect(15, 4, 15, 6, ',');
+      set(11, 3, '#'); set(11, 7, '#');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'block', id: 'bA', col: 5, row: 5, who: 'dad' },
+      { t: 'block', id: 'bB', col: 14, row: 9, who: 'any' },
+      { t: 'plate', id: 'pa', col: 12, row: 5, latch: true },
+      { t: 'plate', id: 'pb', col: 14, row: 2, latch: true },
+      { t: 'slime', id: 'sm1', a: [10, 8], b: [13, 8], speed: 0.3, purple: true },
+      { t: 'gate', id: 'gm', col: 15, rows: [4, 5, 6], by: ['pa', 'pb'], mode: 'blocks', latch: true },
+      { t: 'exit', zone: [16, 4, 18, 6], to: 'done' },
+    ],
+    goal: s => s.gateOpen.gm ? 'Goal: both go through the door' : 'Goal: put a block on each plate (hold ACTION)',
+    intro: 'Blocks! HOLD ACTION next to one to grab it. Walk to push or pull. Cover both plates!',
+    hint: 'Hint: the stone block is Dad\'s. The wooden box is stuck in a corner: pull it out.',
   };
 
   // ---------------------------------------------------------------- Stage 6 (hidden tunnel)
@@ -249,11 +296,43 @@ const Chapter1 = (() => {
       { t: 'slime', id: 'sk1', a: [5, 4], b: [11, 4], speed: 0.4, purple: true },
       { t: 'slime', id: 'sk2', a: [11, 6], b: [5, 6], speed: 0.4, purple: true },
       { t: 'gate', id: 'gk', col: 13, rows: [4, 5, 6], by: [], latch: true },
-      { t: 'exit', zone: [15, 4, 18, 6], to: 'done' },
+      { t: 'exit', zone: [15, 4, 18, 6], to: 'N' },
     ],
     goal: s => s.gateOpen.gk ? 'Goal: both go through the stone door' : 'Goal: press the runes in the order of the picture',
     intro: 'A picture of three colours is on the wall. Press the glowing runes in that order!',
     hint: 'Hint: watch out for slimes, and look at the picture again.',
+  };
+
+
+  const s6N = {
+    id: 'N', name: "The Slime King's Lair", dark: 110,
+    grid: grid(',', '#', ({ set, rect }) => {
+      set(7, 3, '#'); set(7, 7, '#'); set(11, 2, '#'); set(11, 8, '#');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'boss', id: 'king', kind: 'king', name: 'Slime King', a: [5, 5], b: [14, 5], hp: 3, speed: 0.4, flag: 'kingDown', reward: 'slime-crown' },
+      { t: 'exit', zone: [17, 4, 18, 6], to: 'done', need: s => s.flags.kingDown, msg: 'The Slime King blocks the way!' },
+    ],
+    goal: s => s.flags.kingDown ? 'Goal: both walk to the right edge' : 'Goal: Son bonks the king, then Dad swings!',
+    intro: 'The Slime King! Son: bonk him to make him dizzy. Then Dad: swing your sword!',
+    hint: 'Hint: when a red circle shows, step out of it. It lands after two seconds.',
+  };
+
+  const s8P = {
+    id: 'P', name: 'The Crab on the Road',
+    grid: grid('.', 'T', ({ set, rect }) => {
+      rect(1, 1, 18, 1, 'W'); rect(1, 9, 18, 9, 'W'); rect(19, 4, 19, 6, '.');
+      set(7, 3, 'T'); set(7, 7, 'T'); set(11, 3, 'T'); set(11, 7, 'T');
+    }),
+    start: start(2, 5, 2, 6),
+    ents: [
+      { t: 'boss', id: 'crab', kind: 'crab', name: 'Giant Crab', a: [5, 5], b: [14, 5], hp: 3, speed: 0.5, flag: 'crabDown' },
+      { t: 'exit', zone: [18, 4, 19, 6], to: 'I', need: s => s.flags.crabDown, msg: 'A giant crab blocks the road!' },
+    ],
+    goal: s => s.flags.crabDown ? 'Goal: both walk to the right edge' : 'Goal: Son bonks the crab, then Dad swings!',
+    intro: 'A giant crab on the road to the village! Same trick: Son bonks, Dad swings.',
+    hint: 'Hint: watch for the red circle. It always gives you two seconds.',
   };
 
   // ---------------------------------------------------------------- Stage 8
@@ -265,8 +344,20 @@ const Chapter1 = (() => {
     }),
     start: start(10, 5, 10, 6),
     ents: [
-      { t: 'npc', id: 'fm4', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 5, row: 4, cart: false, talk: () => ({ lines: ['The whole village is cheering! Pull the great gate open together, friends!'] }) },
-      { t: 'npc', id: 'baker2', kind: 'baker', name: 'Baker', col: 6, row: 7, talk: () => ({ lines: ['Bread for everyone! Stand by the gate and both press ACTION at the same time!'] }) },
+      { t: 'npc', id: 'fm4', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 5, row: 4, cart: false,
+        mark: s => s.inv.collectibles.includes('fishing-hat') && !s.flags.hatBack && !(s.inv.quests || []).includes('lost-things'),
+        talk: s => {
+          if (s.inv.collectibles.includes('fishing-hat') && !s.flags.hatBack) return { lines: ["My grandfather's hat! You found it! I thought it was lost forever.", 'Thank you, friends! The Baker lost something in the storm too.'], done: api => { api.flag('hatBack'); api.toast("Side quest: Grandpa's hat is home!"); if (api.flagged('pinBack')) { api.collect('village-medal'); api.questDone('lost-things'); api.toast('Side quest complete! You got the Village Medal!', 300); } } };
+          if (s.flags.hatBack || (s.inv.quests || []).includes('lost-things')) return { lines: ['Thank you again for finding my grandfather\'s hat!'] };
+          return { lines: ['The whole village is cheering! Pull the great gate open together, friends!', "Side quest: the storm washed things away. I miss my grandfather's hat. Look for one while you explore!"] };
+        } },
+      { t: 'npc', id: 'baker2', kind: 'baker', name: 'Baker', col: 6, row: 7, cart: false,
+        mark: s => s.inv.collectibles.includes('rolling-pin') && !s.flags.pinBack && !(s.inv.quests || []).includes('lost-things'),
+        talk: s => {
+          if (s.inv.collectibles.includes('rolling-pin') && !s.flags.pinBack) return { lines: ['My rolling pin! Oh, bless you both! The bread will be perfect now.', 'The Fishmonger is missing something too, you know.'], done: api => { api.flag('pinBack'); api.toast('Side quest: the rolling pin is home!'); if (api.flagged('hatBack')) { api.collect('village-medal'); api.questDone('lost-things'); api.toast('Side quest complete! You got the Village Medal!', 300); } } };
+          if (s.flags.pinBack || (s.inv.quests || []).includes('lost-things')) return { lines: ['Thank you again for my rolling pin!'] };
+          return { lines: ['Bread for everyone! Stand by the gate and both press ACTION at the same time!', 'Side quest: I lost my rolling pin in the storm. Dig and squeeze around for it!'] };
+        } },
       { t: 'tug', id: 'gate8', col: 14, rows: [3, 4, 5, 6, 7], at: [[12, 4], [12, 5], [12, 6], [13, 4], [13, 5], [13, 6]] },
       { t: 'exit', zone: [15, 3, 18, 7], to: 'finish' },
     ],
@@ -278,10 +369,10 @@ const Chapter1 = (() => {
     1: { name: "Fishmonger's Bridge", start: 'A', checkpoint: 'B', cpFlags: { quest: true }, rooms: { A: s1A, B: s1B, C: s1C } },
     2: { name: 'Net Fishing', start: 'D', rooms: { D: s2D } },
     3: { name: "The Baker's Flour", start: 'E', rooms: { E: s3E } },
-    4: { name: 'Digging', start: 'F', rooms: { F: s4F } },
-    5: { name: 'The Cave', start: 'G', rooms: { G: s5G, J: s5J } },
-    6: { name: 'The Hidden Tunnel', start: 'H', rooms: { H: s6H, K: s6K } },
-    8: { name: 'The Village Gate', start: 'I', rooms: { I: s8I } },
+    4: { name: 'Digging', start: 'F', rooms: { F: s4F, L: s4L } },
+    5: { name: 'The Cave', start: 'G', rooms: { G: s5G, J: s5J, M: s5M } },
+    6: { name: 'The Hidden Tunnel', start: 'H', rooms: { H: s6H, K: s6K, N: s6N } },
+    8: { name: 'The Village Gate', start: 'P', rooms: { P: s8P, I: s8I } },
   };
 
   // What each collectible is, with its silly description (shown on the collectibles page).
@@ -292,6 +383,9 @@ const Chapter1 = (() => {
     'fishing-hat': { name: "The fishmonger's grandfather's hat", text: 'It smells like a thousand fish. Grandpa wore it with pride.' },
     'rolling-pin': { name: "The baker's lost rolling pin", text: 'It has been missing for years. Several loaves are very relieved.' },
     'golden-fish': { name: 'Goldie the golden fish', text: 'Solid gold and very smug. It has never once been in a river.' },
+    'old-compass': { name: 'A compass that points to snacks', text: 'It never points north. It always points at the nearest cookie.' },
+    'village-medal': { name: 'The Village Medal', text: 'Awarded to two heroes who brought everyone their lost things.' },
+    'slime-crown': { name: "The Slime King's crown", text: 'A little sticky, very shiny. It fits the rubber duck perfectly.' },
     'glow-crystal': { name: 'A crystal that glows when you sing', text: 'It does not actually glow when you sing. But try it anyway.' },
   };
 
