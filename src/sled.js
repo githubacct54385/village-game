@@ -25,7 +25,7 @@ const Sled = (() => {
   let sled, things, balls, bits, toast = '', toastT = 0, nextThing = 0, count = 0, knocked = 0, slam = null, line = 0, cool = 0;
   const dadP = () => Options.controls('dad'), sonP = () => Options.controls('son');
   const say = (text, frames) => { toast = text; toastT = frames || 200; };
-  const scene = hiRes(document.getElementById('game'));
+  const scene = hiRes(document.getElementById('game'), 320, VIEW.h);   // the same screen as the other stages: a strip above and below
 
   // ---------------------------------------------------------------- the track
   const flat = wx => Math.max(0, Math.min(1, (wx - 260) / 260, (LENGTH + 80 - wx) / 260));   // straight at both ends
@@ -297,6 +297,9 @@ const Sled = (() => {
   }
   function render() {
     scene.save();
+    scene.fillStyle = '#0c1022'; scene.fillRect(0, 0, W, VIEW.h);
+    scene.translate(0, VIEW.top);                    // as elsewhere: the goal above the world, messages below it
+    scene.save(); scene.beginPath(); scene.rect(0, 0, W, H); scene.clip();
     kind === 'ride' ? drawRide() : drawGiant();
     for (const b of balls) snowball(scene, b.x, b.y, 3.2);
     for (const q of bits) oval(scene, q.x, q.y, 1.3, 1.3, q.c);
@@ -307,21 +310,18 @@ const Sled = (() => {
     const goal = kind === 'ride' ? 'Dad steers (' + dn.label + '). Son throws (' + sn.actName + ').'
       : knocked >= PIECE_SPOTS.length ? 'Goal: drive close and throw the rope!' : 'Goal: knock the faces off (' + knocked + ' of ' + PIECE_SPOTS.length + ')';
     const gw = scene.measureText(goal).width + 16;
-    if (state !== 'ending' && state !== 'won') { panel(scene, 160 - gw / 2, 3, gw, 13); label(scene, goal, 160, 12.2, '#ffe36e'); }
-    if (kind === 'ride') { panel(scene, 244, 18, 73, 9); pill(scene, 247, 21, 67, 3, 1.5, '#34507c'); pill(scene, 247, 21, Math.max(2, 67 * Math.min(1, dist / LENGTH)), 3, 1.5, '#ffe36e'); }
-    scene.font = UI_FONT(6); label(scene, 'Esc: pause', 4, 177, 'rgba(60,70,110,0.9)', 'left');
-    if (toastT > 0 && (state === 'play' || state === 'fall' || state === 'rope')) {
-      scene.font = UI_FONT(7, true);
-      const w = scene.measureText(toast).width + 14, y = sled.y > 116 ? 20 : 162;      // never on top of the sled
-      panel(scene, 160 - w / 2, y, w, 13); label(scene, toast, 160, y + 9, '#fffbe0');
-    }
+    if (state !== 'ending' && state !== 'won') { panel(scene, 160 - gw / 2, -13, gw, 12.5); label(scene, goal, 160, -4, '#ffe36e'); }
+    if (kind === 'ride') { panel(scene, 244, 3, 73, 9); pill(scene, 247, 6, 67, 3, 1.5, '#34507c'); pill(scene, 247, 6, Math.max(2, 67 * Math.min(1, dist / LENGTH)), 3, 1.5, '#ffe36e'); }
+    if (toastT > 0 && (state === 'play' || state === 'fall' || state === 'rope')) messageBar(scene, toast);
+    else if (state === 'play' || state === 'fall') messageBar(scene, 'Dad: steer with ' + dn.label + '    Son: throw with ' + sn.actName);
     if (state === 'intro') kind === 'ride'
       ? card('The Cliff Ride', ['Dad: steer away from the edges and cracks.', 'Son: press ' + sn.actName + ' to throw snowballs at wolves and ice.', 'Fall off? Whistle! You only go back a little way.'], 'press ACTION to go')
       : card('THE SNOW GIANT', ['Dad: drive to the glowing circle.', 'Son: press ' + sn.actName + ' to shoot the glowing piece off!', 'Stay out of the red circles.'], 'press ACTION to start');
-    if (state === 'ending') { panel(scene, 14, 128, 292, 44); scene.font = UI_FONT(7.5); const words = ENDING[line].split(' '); let cur = '', y = 142; for (const w of words) { if (scene.measureText(cur + ' ' + w).width > 270 && cur) { label(scene, cur, 160, y, '#fffbe0'); y += 10; cur = w; } else cur = cur ? cur + ' ' + w : w; } label(scene, cur, 160, y, '#fffbe0'); if (stateT > 30) { scene.font = UI_FONT(6.5, true); label(scene, 'press ACTION', 298, 167, '#ffe36e', 'right'); } }
+    if (state === 'ending') { messageBar(scene, ENDING[line]); if (stateT > 30) { scene.font = UI_FONT(5.5, true); label(scene, 'ACTION \u25b6', 310, 187, '#ffe36e', 'right'); } }
     if (state === 'won') card('Stage ' + stageId + ' complete!', kind === 'ride' ? ['You made it to the Giant\'s cave!'] : ['The Snow Giant is just a pile of snow.', 'Now to give back all those faces.'], 'press ACTION to go on');
     scene.font = UI_FONT(8);
     if (paused) PauseMenu.draw(scene, pauseInfo());
+    scene.restore();
   }
 
   let gen = 0;

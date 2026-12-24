@@ -61,8 +61,9 @@ function game(stageId) {
   const flag = k => assert.ok(d.state().flags[k], k + ' happened in room ' + d.state().room + ' (' + d.state().toast + ')');
   const mood = m => { if (d.state().hammer !== m) d.key(MOOD); assert.equal(d.state().hammer, m); };
   const both = (c, r, r2) => { go('dad', c, r); go('son', c, r2 === undefined ? r : r2); d.step(3); };
+  const calm = () => { for (let i = 0; i < 900 && ['puff', 'wave'].includes(d.state().boss.state); i++) d.step(1); };
   const inRoom = id => assert.equal(d.state().room, id);
-  return { d, done, at, go, cant, press, talk, flag, mood, both, inRoom };
+  return { d, done, calm, at, go, cant, press, talk, flag, mood, both, inRoom };
 }
 
 test('stage 9: the mountain folk, the hammer head, cracked rocks, the hook and a key', () => {
@@ -149,6 +150,7 @@ test('stage 12: Big Ember is splashed and hammered three times, then the boots c
   g.mood('ice');
   for (let hit = 0; hit < 3; hit++) {
     g.go('son', 3, 4); g.press(SON); assert.ok(g.d.state().water);
+    g.calm();                                                   // ride out a fire wave if he is in the middle of one
     g.d.bossPut(150, 95); g.d.put('son', 120, 95); g.d.put('dad', 185, 95);
     g.d.key(DAD); assert.equal(g.d.state().boss.hp, 3 - hit, 'no hit while he is hot');
     g.d.step(45); g.d.put('son', 120, 95); g.d.bossPut(150, 95); g.d.key(SON);
@@ -163,6 +165,33 @@ test('stage 12: Big Ember is splashed and hammered three times, then the boots c
   assert.ok(g.d.state().inv.tools.includes('boots'));
   g.both(17, 5, 6);
   assert.equal(g.d.state().mode, 'complete');
+});
+
+test('Big Ember\'s fire wave bounces heroes in the open, and Dad\'s ice wall shelters both', () => {
+  const g = game(12);
+  g.both(18, 5, 6); g.inRoom('E1');
+  const puff = () => { for (let i = 0; i < 2000 && g.d.state().boss.state !== 'puff'; i++) g.d.step(1); assert.equal(g.d.state().boss.state, 'puff'); };
+  const ride = () => { for (let i = 0; i < 900 && ['puff', 'wave'].includes(g.d.state().boss.state); i++) g.d.step(1); };
+  const stand = () => { g.d.put('dad', 40, 60); g.d.put('son', 52, 60); };
+  puff(); stand(); ride();
+  assert.notEqual(g.at('son').join(), '52,60', 'the wave reached them');
+  g.mood('ice');
+  puff(); stand(); g.d.key(DAD);
+  assert.ok(g.d.state().boss.dome, g.d.state().toast);
+  ride();
+  assert.equal(g.at('dad').join(), '40,60'); assert.equal(g.at('son').join(), '52,60');
+  assert.equal(g.d.state().boss.hp, 3, 'sheltering does not hurt him');
+});
+
+test('lava spouts stay clear of where players arrive and leave', () => {
+  const { Stages, Chapter1 } = load();
+  let spouts = 0;
+  for (const id of [9, 10, 11, 12, 13]) for (const r of Object.values(Chapter1.stages[id].rooms)) for (const e of r.ents.filter(x => x.t === 'geyser')) {
+    spouts++;
+    assert.equal(r.grid[e.row][e.col], '.', r.id);
+    for (const [x, y] of [r.start.dad, r.start.son]) assert.ok(Math.hypot(x - (e.col * T + 8), y - 3 - (OY + e.row * T + 8)) > 14, r.id + ' spout on a start spot');
+  }
+  assert.ok(spouts >= 6 && Stages);
 });
 
 test('stage 13: boots, both hammer moods, hook, shovel and the last gate', () => {
