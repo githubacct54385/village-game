@@ -14,6 +14,7 @@ const PauseMenu = (() => {
     hook: 'Grappling hook (Son): ropes across gaps',
     hammer: 'Fire and Ice Hammer (Dad): smash, melt, freeze',
     boots: 'Lava boots: walk across cooled lava',
+    launcher: 'Snowball launcher (Son): scoop, then throw',
   };
 
   let page = 'menu', sel = 0, direct = false, item = 0;
@@ -95,10 +96,10 @@ const PauseMenu = (() => {
     } else if (page === 'inventory') {
       title('Inventory');
       ctx.font = UI_FONT(7.5);
-      const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook', 'hammer', 'boots'].filter(t => (info.tools || []).includes(t)));
+      const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook', 'hammer', 'boots', 'launcher'].filter(t => (info.tools || []).includes(t)));
       panel(ctx, 16, 31, 288, 128);
-      have.forEach((t, i) => { oval(ctx, 27, 41.4 + i * 13, 2, 2, '#ffe36e'); text(TOOLS[t], 34, 44 + i * 13, '#fffbe0', 'left'); });
-      if (info.keys > 0) text('Keys: ' + info.keys, 34, 44 + have.length * 13, '#ffd34d', 'left');
+      have.forEach((t, i) => { oval(ctx, 27, 39.4 + i * 12, 2, 2, '#ffe36e'); text(TOOLS[t], 34, 42 + i * 12, '#fffbe0', 'left'); });
+      if (info.keys > 0) text('Keys: ' + info.keys, 34, 42 + have.length * 12, '#ffd34d', 'left');
       ctx.font = UI_FONT(7);
       text('ACTION or Esc: back', 160, 172, '#a8a8c0');
     } else {

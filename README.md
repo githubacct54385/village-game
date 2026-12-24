@@ -6,7 +6,7 @@ A co-op, two-player browser game for a parent and their 6-year-old. Two people s
 
 ![Main menu](docs/screenshots/menu.png)
 
-This is a **first draft of Chapters One and Two**. New Game starts at the beginning and plays straight through eight stages, saving as you go:
+This is a **first draft of Chapters One, Two and Three**. New Game starts at the beginning and plays straight through eight stages, saving as you go:
 
 1. **Fishmonger's Bridge:** meet the Stinky Fishmonger, dodge (or swing at) slimes, solve a gate puzzle, and fix the bridge.
 2. **Net Fishing:** scoop floating crates for planks.
@@ -18,6 +18,8 @@ This is a **first draft of Chapters One and Two**. New Game starts at the beginn
 8. **The Village Gate:** a **Giant Crab** mini-boss on the road, then pull the gate open together. Bring the villagers their lost things for the side quest.
 
 **Chapter Two, Cinder Mountain** (stages 9 to 13) starts when Chapter One is finished: the mountain folk, a **Fire and Ice Hammer** for Dad (fire melts ice, burns wood and lights torches; ice freezes lava; both smash cracked rocks; Enter switches), the lantern, the **lava boots**, and **Big Ember**, the lava monster. See [the Chapter Two plan](docs/CHAPTER_TWO.md).
+
+**Chapter Three, the Frozen Tundra** (stages 14 to 19) starts when Chapter Two is finished: Snowdrop, a village of snowmen whose faces are going missing, a **snowball launcher** for the son, Jingle the reindeer, a **sled ride** along the cliffs, a battle with the **Snow Giant**, and giving every snowman the right face back. See [the Chapter Three notes](docs/CHAPTER_THREE.md).
 
 Dad is strong (he pushes rocks and carries planks) and the son is small (he squeezes through narrow gaps and digs). Every puzzle needs both of you. See [the plan](docs/PLAN.md), and [decisions and open questions](docs/OPEN_QUESTIONS.md) from the first full build.
 
