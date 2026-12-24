@@ -200,7 +200,7 @@ const Chapter1 = (() => {
     ents: [
       { t: 'plate', id: 'p1', col: 2, row: 1, latch: true },
       { t: 'pickup', id: 'potato-rock', col: 4, row: 1 },
-      { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A chest! A grappling hook! Son: press ACTION by a glowing post to zip across. Dad follows on the rope.' },
+      { t: 'pickup', id: 'hook', tool: 'hook', col: 2, row: 2, msg: 'A chest! A grappling hook! Son: press ACTION by a glowing post to zip across. The rope stays for Dad.' },
       { t: 'gate', id: 'g1', col: 9, rows: [5, 6, 7], by: ['p1'], latch: true },
       { t: 'rock', col: 11, row: 6 },
       { t: 'plate', id: 'p2', col: 15, row: 6, latch: true },
@@ -222,8 +222,8 @@ const Chapter1 = (() => {
     }),
     start: start(2, 5, 2, 6),
     ents: [
-      { t: 'post', col: 8, row: 5, from: [4, 4, 5, 6], land: [9, 5] },
-      { t: 'post', col: 14, row: 5, from: [10, 4, 11, 6], land: [15, 5] },
+      { t: 'post', col: 8, row: 5, from: [4, 3, 5, 7], land: [9, 5], home: [5, 5], back: [8, 3, 9, 7] },
+      { t: 'post', col: 14, row: 5, from: [10, 3, 11, 7], land: [15, 5], home: [11, 5], back: [14, 3, 15, 7] },
       { t: 'plate', id: 'px', col: 10, row: 2, latch: true },
       { t: 'gate', id: 'gx', col: 16, rows: [4, 5, 6], by: ['px'], latch: true },
       { t: 'slime', id: 'sj1', a: [8, 7], b: [11, 7], speed: 0.35, purple: true },
@@ -233,8 +233,8 @@ const Chapter1 = (() => {
       { t: 'exit', zone: [17, 4, 18, 6], to: 'M' },
     ],
     goal: s => s.gateOpen.gx ? 'Goal: hook across, then both go through the door' : 'Goal: hook across the gaps and step on the plate',
-    intro: 'A deep chasm! Son throws the grappling hook at a glowing post. Then Dad grabs the rope!',
-    hint: 'Hint: Son hooks across first, then Dad follows. Step on the plate, then hook on.',
+    intro: 'A deep chasm! Son throws the hook at a glowing post. The rope stays tied for Dad too!',
+    hint: 'Hint: press ACTION at either end of a tied rope to cross. It works both ways.',
   };
 
 

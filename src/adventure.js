@@ -253,7 +253,7 @@ const Adventure = (() => {
     const rt2 = { grid: g, latched: {}, leverUntil: {}, taken: {}, dug: {}, scooped: {}, pileTaken: false, rock: null, bg: null, built: {} };
     const rk = ents('rock')[0];
     if (rk) rt2.rock = { x: rk.col * T + 1, y: OY + rk.row * T + 1, w: 14, h: 14, locked: false };
-    rt2.runeIdx = 0; rt2.lit = {};
+    rt2.runeIdx = 0; rt2.lit = {}; rt2.ropes = {};
     rt2.blocks = ents('block').map(b => ({ id: b.id, x: b.col * T + 1, y: OY + b.row * T + 1, w: 14, h: 14, who: b.who || 'any' }));
     const bs = ents('boss')[0];
     rt2.boss = bs ? { id: bs.id, kind: bs.kind, name: bs.name, hp: bs.hp, max: bs.hp, flag: bs.flag, reward: bs.reward, x0: tileCx(bs.a[0]), y0: OY + bs.a[1] * T + 14, x1: tileCx(bs.b[0]), y1: OY + bs.b[1] * T + 14, x: tileCx(bs.a[0]), y: OY + bs.a[1] * T + 14, u: 0, dir: 1, speed: bs.speed, len: Math.hypot((bs.b[0] - bs.a[0]) * T, (bs.b[1] - bs.a[1]) * T) || 1, state: 'walk', cd: 220, tt: 0, stunT: 0, flash: 0, jump: 0, hitCd: 0, clangAt: -999, n: 0, tx: 0, ty: 0, t: 0 } : null;
@@ -460,6 +460,11 @@ const Adventure = (() => {
       return;
     }
   }
+  function startZip(p, po, k, to) {
+    const x1 = tileCx(to[0]) + (p === dadP ? -2 : 2);
+    p.zip = { x0: p.x, y0: p.y, x1, y1: OY + to[1] * T + 14, t: 0, dur: 22, post: po, k, far: to === po.land };
+    p.face = { x: Math.sign(x1 - p.x) || 1, y: 0 };
+  }
   function interact(p) {
     if (swingAtEnemy(p)) return;
     if (blockNear(p)) return;
@@ -538,15 +543,16 @@ const Adventure = (() => {
     for (const sec of ents('secret')) if (!s.flags[sec.id] && near(p, [[sec.col, sec.row]], 22, 20)) {
       s.flags[sec.id] = true; burst(tileCx(sec.col), tileCy(sec.row), '#ffe36e', 22); say(sec.msg, 260); return true;
     }
-    // 9. grappling hook posts
-    for (const po of ents('post')) if (inTiles(p, po.from)) {
-      if (!hasTool('hook')) { say('A sturdy post! If only we had a grappling hook...', 160); return true; }
-      if (p === dadP) {                                  // the hook is the son's tool: once he is across, he pulls Dad over
-        const sonThere = Math.abs(sonP.x - tileCx(po.land[0])) < 24 && Math.abs(sonP.y - 3 - tileCy(po.land[1])) < 24;
-        if (!sonThere) { say("The hook is the son's tool! Son: hook across first. Then Dad grabs the rope!", 220); return true; }
+    // 9. grappling hook posts. The son throws the hook. The rope then stays tied, so both can cross it, both ways.
+    const posts = ents('post');
+    for (let k = 0; k < posts.length; k++) {
+      const po = posts[k], tied = !!rt.ropes[k];
+      if (inTiles(p, po.from)) {
+        if (!tied && !hasTool('hook')) { say('A sturdy post! If only we had a grappling hook...', 160); return true; }
+        if (!tied && p === dadP) { say('The hook is the son\'s tool! Son: hook across first. Then the rope stays tied.', 220); return true; }
+        startZip(p, po, k, po.land); return true;
       }
-      p.zip = { x0: p.x, y0: p.y, x1: tileCx(po.land[0]) + (p === dadP ? -2 : 2), y1: OY + po.land[1] * T + 14, t: 0, dur: 22, post: po };
-      p.face = { x: Math.sign(po.land[0] * T - p.x) || 1, y: 0 }; return true;
+      if (tied && inTiles(p, po.back)) { startZip(p, po, k, po.home); return true; }
     }
     // 10. colour runes
     for (const ru of ents('rune')) if (near(p, [[ru.col, ru.row]], 20, 18)) {
@@ -622,7 +628,8 @@ const Adventure = (() => {
     if (mode !== 'play') return;
 
     for (const p of players) {
-      if (p.zip) { const z = p.zip, e = ++z.t / z.dur; p.x = z.x0 + (z.x1 - z.x0) * e; p.y = z.y0 + (z.y1 - z.y0) * e - Math.sin(e * Math.PI) * 6; if (z.t >= z.dur) { p.x = z.x1; p.y = z.y1; p.zip = null; burst(p.x, p.y, '#cfe4f2', 8); } continue; }
+      if (p.zip) { const z = p.zip, e = ++z.t / z.dur; p.x = z.x0 + (z.x1 - z.x0) * e; p.y = z.y0 + (z.y1 - z.y0) * e - Math.sin(e * Math.PI) * 6; if (z.t >= z.dur) { p.x = z.x1; p.y = z.y1; p.zip = null; burst(p.x, p.y, '#cfe4f2', 8);
+        if (z.far && !rt.ropes[z.k]) { rt.ropes[z.k] = true; say('The rope is tied! Press ACTION at either end to cross, both of you.', 320); } } continue; }
       if (p.sw && ++p.sw.t >= p.sw.dur) p.sw = null;
       if (p.hurtT > 0) p.hurtT--;
       if (p.kb && p.kb.t > 0) { move(p, p.kb.vx, 0); move(p, 0, p.kb.vy); p.kb.t--; }
@@ -640,7 +647,7 @@ const Adventure = (() => {
     if (sonTried > 25) { say('Too heavy for you! Dad is strong. Dad, push the rock!', 150); sonTried = 0; }
     for (const p of players) updateGrab(p);
     updateEnemies(); updateBoss();
-    if (hasTool('hook') && !s.flags.hookHint && players.some(p => ents('post').some(po => inTiles(p, po.from)))) { s.flags.hookHint = true; say('A glowing post! Son: press ACTION to throw the grappling hook. Then Dad grabs the rope!', 320); }
+    if (hasTool('hook') && !s.flags.hookHint && players.some(p => ents('post').some(po => inTiles(p, po.from)))) { s.flags.hookHint = true; say('A glowing post! Son: press ACTION to throw the grappling hook. The rope stays tied!', 320); }
     updateGates(); pickups(); checkExits();
     if (!s.completePending && room.hint && roomT === 1100 && !Object.values(s.gateOpen).some(Boolean)) say(room.hint, 420);
     if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; }
@@ -786,6 +793,11 @@ const Adventure = (() => {
       }
       items.push({ y: bo.y, draw: () => (bo.kind === 'crab' ? crabArt : kingArt)(scene, Math.round(bo.x), Math.round(bo.y), f, stunned, bo.jump, bo.flash > 0 && bo.flash % 4 < 2) });
     }
+    ents('post').forEach((po, k) => { if (rt.ropes[k]) items.push({ y: 1, draw: () => {
+      const y = OY + po.row * T + 8, a = tileCx(po.home[0]), b = tileCx(po.col), x0 = Math.min(a, b), x1 = Math.max(a, b);
+      for (let x = x0; x <= x1; x += 2) { scene.fillStyle = (x - x0) % 4 ? ROPE[1] : ROPE[0]; scene.fillRect(x, y + Math.round(Math.sin((x - x0) / (x1 - x0) * Math.PI) * 3), 2, 2); }
+      rect(scene, a - 2, y - 5, 4, 9, WOOD_DARK); if (f % 40 < 24) sparkle(scene, a, y - 9, f);
+    } }); });
     for (const po of ents('post')) items.push({ y: OY + po.row * T + 14, draw: () => postArt(scene, po.col * T, OY + po.row * T, hasTool('hook') && players.some(p => inTiles(p, po.from)), f) });
     for (const ru of ents('rune')) items.push({ y: OY + ru.row * T + 14, draw: () => runeArt(scene, ru.col * T, OY + ru.row * T, ru.color, !!rt.lit[ru.id] || ents('mural').some(m => rt.latched[m.gate]), f) });
     for (const mu of ents('mural')) items.push({ y: OY + mu.row * T, draw: () => muralArt(scene, mu.col * T, OY + mu.row * T + 10, mu.order) });

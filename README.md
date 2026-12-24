@@ -12,7 +12,7 @@ This is a **first draft of all of Chapter One**. New Game starts at the beginnin
 2. **Net Fishing:** scoop floating crates for planks.
 3. **The Baker's Flour:** beat the timed door.
 4. **Digging:** the son digs up buried treasure and a **key** for a locked shed. A loose stone hides a secret switch.
-5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed. A chest holds the **grappling hook** (the son's tool; Dad gets pulled across on the rope), which zips you across a chasm. Then a hall of **push and pull blocks**.
+5. **The Cave:** a dark cave where Dad's strength and the son's small size are both needed. A chest holds the **grappling hook** (the son's tool; the rope then stays tied, so you can both cross it either way), which zips you across a chasm. Then a hall of **push and pull blocks**.
 6. **The Hidden Tunnel:** two heroes, two plates, a hall of colour runes to press in the right order, and the **Slime King** mini-boss.
 7. **Raft Run:** fend off the mean fish.
 8. **The Village Gate:** a **Giant Crab** mini-boss on the road, then pull the gate open together. Bring the villagers their lost things for the side quest.

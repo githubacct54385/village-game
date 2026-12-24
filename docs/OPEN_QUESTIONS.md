@@ -26,7 +26,7 @@ Every stage is playable start to finish with New Game, and each stage is also re
 - **Checkpoints:** stage 1 (entering the old bridge area) and the raft run (halfway). The other stages are short, so a restart is cheap.
 - **R resets the current room** if a rock gets stuck. The screen reminds you.
 - **Slimes** are in stages 1, 5 and 6. They are slow and bounce you away without hurting (no lives, no damage). Dad's sword pops them; the son's bonk puts them to sleep for 6 seconds. **Q:** should some fights need both of you, or is a mini-boss wanted at the end?
-- **The grappling hook** is in Chapter One (chest in stage 5, from your playtest feedback). Either of you can use it. Alexander said the son holds it (so only the son throws it; Dad gets pulled across on the rope once the son is over). Dad's next tool is still to be picked: my suggestion is the spec's hammer for cracked rocks, to be built when you ask.
+- **The grappling hook** is in Chapter One (chest in stage 5, from your playtest feedback). Either of you can use it. Alexander said the son holds it (so only the son throws it; the rope then stays tied, and either of you can cross it in both directions). Dad's next tool is still to be picked: my suggestion is the spec's hammer for cracked rocks, to be built when you ask.
 - **Hidden switches:** a loose stone glints now and then. Swipe at it to find what it hides (stages 4 and 5). Each hides a new collectible, so there are now 7.
 - **Colour rune puzzle** in stage 6: the wall picture shows the order; a wrong press resets the runes.
 - **No goat** in Chapter One.
