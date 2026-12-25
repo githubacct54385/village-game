@@ -20,6 +20,7 @@ const Wallet = (() => {
     { id: 'dragonsuit', slot: 'suit', name: 'Lava dragon suit', price: 100 },
     { id: 'snowsuit', slot: 'suit', name: 'Snowman suit', price: 120 },
     { id: 'knight', slot: 'suit', name: 'Knight armor', price: 150 },
+    { id: 'goldsuit', slot: 'suit', name: 'Golden pharaoh', price: 0, earned: true },   // never sold: find all six golden scarabs
   ];
   const item = id => ITEMS.find(i => i.id === id) || null;
 
@@ -38,6 +39,13 @@ const Wallet = (() => {
   const key = (who, id) => who + ':' + id;
   const owns = (who, id) => bought.includes(key(who, id));
   const wearing = (who, id) => worn.includes(key(who, id));
+  // A thing that is earned: both get it in their wardrobe, ready to put on.
+  function award(id) {
+    for (const who of ['dad', 'son']) if (!owns(who, id)) bought.push(key(who, id));
+    changed();
+  }
+  // What one player can see in the shop: an earned thing only shows once it is theirs.
+  const forSale = who => ITEMS.filter(i => !i.earned || owns(who, i.id));
   function putOn(who, id) {
     const slot = item(id).slot;
     worn = worn.filter(k => !(k.startsWith(who + ':') && item(k.split(':')[1]).slot === slot));
@@ -46,6 +54,7 @@ const Wallet = (() => {
   // Returns 'bought', 'on', 'off' or 'poor'.
   function choose(who, id) {
     const it = item(id);
+    if (it.earned && !owns(who, id)) return 'poor';
     if (owns(who, id)) {
       if (wearing(who, id)) { worn = worn.filter(k => k !== key(who, id)); changed(); return 'off'; }
       putOn(who, id); changed(); return 'on';
@@ -71,7 +80,7 @@ const Wallet = (() => {
       if (['gate', 'tug', 'door', 'wall', 'gloom'].includes(e.t)) for (const r of e.rows) shut.add(at(e.col, r));
       else if (e.col !== undefined && e.row !== undefined) {
         busy.add(at(e.col, e.row));
-        if (['npc', 'bell', 'torch', 'drift', 'rock', 'block', 'pillar', 'shop', 'chest'].includes(e.t)) shut.add(at(e.col, e.row));
+        if (['npc', 'bell', 'torch', 'drift', 'rock', 'block', 'pillar', 'shop', 'chest', 'turner', 'mirror', 'gem', 'sunmark', 'landmark', 'scale', 'lamp'].includes(e.t)) shut.add(at(e.col, e.row));
         if (e.t === 'shop' || e.cart) { shut.add(at(e.col + 1, e.row)); shut.add(at(e.col + 2, e.row)); }
       }
       if (e.t === 'exit') for (let c = e.zone[0]; c <= e.zone[2]; c++) for (let r = e.zone[1]; r <= e.zone[3]; r++) busy.add(at(c, r));
@@ -99,14 +108,14 @@ const Wallet = (() => {
     return out;
   }
 
-  return { ITEMS, MAX, item, load, data, add, choose, owns, wearing, outfit, spots, coins: () => coins };
+  return { ITEMS, MAX, item, award, forSale, load, data, add, choose, owns, wearing, outfit, spots, coins: () => coins };
 })();
 
 // The shop screen. Each player has their own side and their own arrow: nobody shops for somebody else.
 const Shop = (() => {
   const who = ['dad', 'son'];
   let sel = { dad: 0, son: 0 }, ask = { dad: null, son: null }, note = '';
-  const ROWS = () => Wallet.ITEMS.length + 1;                           // the last row is "All done"
+  const ROWS = w => Wallet.forSale(w).length + 1;                           // the last row is "All done"
   const SHOWN = 12;                                                    // rows that fit on the screen at once
   function open() { sel = { dad: 0, son: 0 }; ask = { dad: null, son: null }; note = ''; }
   // Returns true when somebody is done shopping.
@@ -114,9 +123,9 @@ const Shop = (() => {
     if (code === 'Escape' || code === 'KeyP') return true;
     for (const w of who) {
       const c = Options.controls(w);
-      if (code === c.keys.up || code === c.keys.down) { sel[w] = (sel[w] + (code === c.keys.up ? ROWS() - 1 : 1)) % ROWS(); ask[w] = null; return false; }
+      if (code === c.keys.up || code === c.keys.down) { sel[w] = (sel[w] + (code === c.keys.up ? ROWS(w) - 1 : 1)) % ROWS(w); ask[w] = null; return false; }
       if (!c.act.includes(code)) continue;
-      const it = Wallet.ITEMS[sel[w]], name = w === 'dad' ? 'Dad' : 'Son';
+      const it = Wallet.forSale(w)[sel[w]], name = w === 'dad' ? 'Dad' : 'Son';
       if (!it) return true;
       if (!Wallet.owns(w, it.id)) {
         if (Wallet.coins() < it.price) { note = 'Not enough coins yet for the ' + it.name + '!'; Sound.play('wrong'); return false; }
@@ -135,7 +144,7 @@ const Shop = (() => {
     // whoever is on the left of the keyboard shops on the left
     const order = who.slice().sort((a, b) => (Options.controls(a).label === 'WASD' ? 0 : 1) - (Options.controls(b).label === 'WASD' ? 0 : 1));
     order.forEach((w, side) => {
-      const x = side ? 164 : 8, it = Wallet.ITEMS[sel[w]];
+      const x = side ? 164 : 8, list = Wallet.forSale(w), it = list[sel[w]];
       panel(ctx, x, 23, 148, 140);
       const trying = Wallet.outfit(w);
       if (it) trying[it.slot] = it.id;                                  // try it on before buying
@@ -143,11 +152,11 @@ const Shop = (() => {
       (w === 'dad' ? dad : son)(ctx, 0, 0, { t, wear: trying, walk: trying.trail ? t : 0, face: trying.trail ? { x: 1, y: 0 } : { x: 0, y: 1 } });
       ctx.restore();
       ctx.font = UI_FONT(8, true); label(ctx, w === 'dad' ? 'Dad' : 'Son', x + 10, 36, '#fffbe0', 'left');
-      const first = Math.max(0, Math.min(ROWS() - SHOWN, sel[w] - SHOWN + 3));     // scroll, keeping what comes next in view
+      const first = Math.max(0, Math.min(ROWS(w) - SHOWN, sel[w] - SHOWN + 3));     // scroll, keeping what comes next in view
       if (first > 0) label(ctx, '▲', x + 138, 36, '#ffe36e');
-      if (first + SHOWN < ROWS()) label(ctx, '▼', x + 138, 45, '#ffe36e');
+      if (first + SHOWN < ROWS(w)) label(ctx, '▼', x + 138, 45, '#ffe36e');
       for (let i = first; i < first + SHOWN; i++) {
-        const y = 68 + (i - first) * 8.4, on = i === sel[w], thing = Wallet.ITEMS[i];
+        const y = 68 + (i - first) * 8.4, on = i === sel[w], thing = list[i];
         if (on) pill(ctx, x + 4, y - 6.4, 140, 8.4, 3, '#ffe36e');
         ctx.font = UI_FONT(6.5, on);
         const ink = on ? '#2b1d14' : '#fffbe0', put = (s, px, color, align) => { ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, px, y); ctx.textAlign = 'left'; };

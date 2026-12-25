@@ -1,10 +1,12 @@
-// The list of stages: 1 to 8 are Chapter One, 9 to 13 are Chapter Two, 14 to 19 are Chapter Three. Only stages marked ready can be played so far .
+// The list of stages: 1 to 8 are Chapter One, 9 to 13 are Chapter Two, 14 to 19 are Chapter Three, 20 to 28 are Chapter Four. Only stages marked ready can be played so far .
 // "grants" is what the family would normally have by the time they reach that stage.
 // The test menu (?test) uses it so a stage can be tried on its own.
 const Stages = (() => {
   // What the family has by a Chapter Two stage: everything from Chapter One, plus what is listed.
   const two = extra => ({ tools: ['net', 'shovel', 'lantern', 'hook'].concat(extra), helped: ['fishmonger', 'baker'] });
   const three = extra => two(['hammer', 'boots'].concat(extra));
+  const four = extra => three(['launcher'].concat(extra));
+  const desert = (id, name, extra) => ({ id, name, ready: true, grants: four(extra === undefined ? ['mirror'] : extra) });
   const LIST = [
     { id: 1, name: "Fishmonger's Bridge", ready: true, hasCheckpoint: true, grants: { tools: [], helped: [] } },
     { id: 2, name: 'Net Fishing', ready: true, grants: { tools: ['net'], helped: ['fishmonger'] } },
@@ -25,6 +27,9 @@ const Stages = (() => {
     { id: 17, name: 'The Cliff Ride', ready: true, sled: 'ride', hasCheckpoint: true, grants: three(['launcher']) },
     { id: 18, name: 'The Snow Giant', ready: true, sled: 'giant', grants: three(['launcher']) },
     { id: 19, name: 'Faces for Everyone', ready: true, grants: three(['launcher']) },
+    desert(20, 'Palm Hollow', []), desert(21, 'The Lost Dunes'), desert(22, 'The Ring Door'), desert(23, 'The Hall of Sunbeams'),
+    desert(24, 'The Scale Room'), desert(25, 'The Hidden Path'), desert(26, 'The Water Steps'), desert(27, "The Pharaoh's Court"),
+    desert(28, 'The Great Boulder Escape'),
   ];
   const byId = id => LIST.find(s => s.id === id) || null;
   // The first stage that can be played, for New Game.

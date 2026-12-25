@@ -14,7 +14,7 @@ function load() {
     document: { getElementById: canvas, createElement: canvas, addEventListener() {} },
     localStorage: { getItem: () => null, setItem() {} }, performance: { now: () => 0 }, requestAnimationFrame() {}, Math,
   });
-  for (const f of ['art', 'scenery', 'sound', 'save', 'options', 'shop', 'stages', 'map', 'pause', 'chapter1', 'chapter2', 'chapter3', 'chests', 'adventure']) {
+  for (const f of ['art', 'scenery', 'sound', 'save', 'options', 'shop', 'stages', 'map', 'pause', 'chapter1', 'chapter2', 'chapter3', 'chapter4', 'chests', 'scarabs', 'puzzles', 'adventure']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f + '.js'), 'utf8'), box, { filename: f + '.js' });
   }
   return vm.runInContext('({ Adventure, Wallet, Chapter1 })', box);
@@ -114,7 +114,7 @@ test('open chests and outfits survive export and import, and version 3 saves sti
   const d = Object.assign(Save.blank(), { coins: 9, bought: ['son:knight'], worn: ['son:knight'], chests: ['c1-river', 'c2-spring'] });
   assert.deepEqual(Save.parseFile(Save.exportText(d)).data, d);
   assert.equal(Save.validate(Object.assign(Save.blank(), { chests: ['c9-moon'] })).ok, false);
-  const { chests, ...v3 } = Save.blank();
+  const { chests, scarabs, ...v3 } = Save.blank();
   const sum = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
   const old = Save.parseFile(JSON.stringify({ game: 'village-game', version: 3, data: v3, checksum: sum(JSON.stringify(Object.values(v3))) }));
   assert.equal(old.ok, true, old.error);

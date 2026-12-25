@@ -4,19 +4,23 @@ const Scenery = (() => {
   const T = 16, OY = 2, COLS = 20, ROWS = 11;
   // A steady "random" number for a spot, so a room always looks the same.
   const noise = (a, b, c) => { let n = (a * 374761393 + b * 668265263 + (c || 0) * 1442695041) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-  const themeOf = (room, g) => room.theme === 'mountain' || room.theme === 'tundra' ? room.theme : (room.dark || g[0][0] === '#') ? 'cave' : 'village';
+  const themeOf = (room, g) => ['mountain', 'tundra', 'desert', 'tomb'].includes(room.theme) ? room.theme : (room.dark || g[0][0] === '#') ? 'cave' : 'village';
   const at = (g, x, y) => (g[y] || [])[x];
 
   const GROUND = {
     village: { base: '#74b553', patch: ['rgba(150,208,96,0.33)', 'rgba(66,142,70,0.26)'], speck: ['#5a9c42', '#98d26c', '#4f9040'] },
     mountain: { base: '#a98a70', patch: ['rgba(214,180,140,0.3)', 'rgba(110,70,66,0.24)'], speck: ['#866a58', '#c9ab8c', '#76594c'] },
     tundra: { base: '#dcebf6', patch: ['rgba(255,255,255,0.55)', 'rgba(130,170,212,0.22)'], speck: ['#b4cde4', '#ffffff', '#c2d8ec'] },
+    desert: { base: '#e8c988', patch: ['rgba(255,236,180,0.45)', 'rgba(196,148,82,0.24)'], speck: ['#c9a460', '#f6e2ac', '#d4b070'] },
+    tomb: { base: '#8d7452', patch: ['rgba(196,166,112,0.28)', 'rgba(60,40,26,0.24)'], speck: ['#705a3e', '#b0946a', '#66503a'] },
     cave: { base: '#3b3a52', patch: ['rgba(98,100,150,0.2)', 'rgba(20,18,40,0.3)'], speck: ['#2a2940', '#565574', '#23223a'] },
   };
   const WALL = {
     village: ['#8f93ab', '#6c6f8a', '#4a4b66', '#25243a'],
     mountain: ['#c4936f', '#94674f', '#684536', '#2e1c1c'],
     tundra: ['#e8f8ff', '#a0c4e0', '#6a90b8', '#2e486c'],
+    desert: ['#f0d8a0', '#cfa868', '#9a7440', '#4a3418'],
+    tomb: ['#d8b878', '#a8885a', '#6e5636', '#2e2012'],
     cave: ['#77769c', '#54536f', '#38374f', '#181728'],
   };
 
@@ -49,6 +53,12 @@ const Scenery = (() => {
     } else if (theme === 'mountain') {
       if (n > 0.9) pebble(x2, dx, dy, 1.6 + noise(seed, tx + 3, ty) * 1.8, ['#cfae92', '#80604e']);
       else if (n < 0.05) for (let k = -2; k <= 2; k++) poly(x2, [[dx + k - 0.5, dy + 2], [dx + k * 1.8, dy - 3 + Math.abs(k)], [dx + k + 0.5, dy + 2]], '#72934a');
+    } else if (theme === 'desert') {
+      if (n > 0.92) pebble(x2, dx, dy, 1.4 + noise(seed, tx + 3, ty) * 1.6, ['#f0d8a0', '#a8844c']);
+      else if (n < 0.05) { x2.strokeStyle = 'rgba(160,116,56,0.5)'; x2.lineWidth = 0.8; x2.beginPath(); x2.moveTo(dx - 6, dy); x2.quadraticCurveTo(dx, dy - 3, dx + 6, dy); x2.stroke(); }
+    } else if (theme === 'tomb') {
+      x2.fillStyle = 'rgba(50,32,16,0.2)'; x2.fillRect(x, y, T, 0.7); x2.fillRect(x + ((ty % 2) * 8), y, 0.7, T);
+      if (n > 0.93) pebble(x2, dx, dy, 1.6, ['#d8b878', '#6e5636']);
     } else if (theme === 'tundra') {
       if (n > 0.93) { oval(x2, dx, dy, 4, 2.2, '#f8fdff'); oval(x2, dx + 1, dy + 0.8, 3, 1.2, '#c4dcf0'); }
       else if (n < 0.03) for (let k = -1; k <= 1; k++) poly(x2, [[dx + k - 0.4, dy + 2], [dx + k * 2.4, dy - 2.5], [dx + k + 0.4, dy + 2]], '#8a9a78');
@@ -155,6 +165,12 @@ const Scenery = (() => {
     if (n > 0.86) for (const [dx, dy] of [[-4, -11], [3, -16], [5, -9]]) { oval(x2, cx + dx, by + dy, 1.4, 1.4, '#d8363c'); oval(x2, cx + dx - 0.4, by + dy - 0.4, 0.5, 0.5, '#ffb0a0'); }
   }
 
+  // A hump of rock and sand at the edge of the desert.
+  function dune(x2, cx, by, seed) {
+    const n = noise(seed, cx | 0, by | 0), s = 0.85 + n * 0.3;
+    oval(x2, cx, by - 6, 10 * s + 0.8, 8 * s + 0.8, '#6a4a20'); oval(x2, cx, by - 6, 10 * s, 8 * s, '#b98c4c'); oval(x2, cx - 2, by - 8, 7 * s, 5 * s, '#d9b470'); oval(x2, cx - 3, by - 10, 3 * s, 1.8 * s, '#f4dca0');
+  }
+
   // A pine with snow on its branches.
   function pine(x2, cx, by, seed) {
     const s = 0.9 + noise(seed, cx | 0, by | 0) * 0.2;
@@ -190,7 +206,7 @@ const Scenery = (() => {
     const trees = [];
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) if (g[ty][tx] === 'T') trees.push([tx * T + 8, OY + ty * T + 15]);
     for (const [x, y] of trees) oval(x2, x + 3, y - 1, 11, 4.5, 'rgba(10,35,25,0.3)');
-    for (const [x, y] of trees) (theme === 'tundra' ? pine : tree)(x2, x + (noise(seed, x, y) - 0.5) * 2, y, seed);
+    for (const [x, y] of trees) (theme === 'tundra' ? pine : theme === 'desert' ? dune : tree)(x2, x + (noise(seed, x, y) - 0.5) * 2, y, seed);
     // light that never changes is painted in here, so it costs nothing while playing
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
       if (g[ty][tx] === 'V' && (tx + ty) % 2) glow(x2, tx * T + 8, OY + ty * T + 8, 22, '255,120,30', 0.22);
@@ -253,6 +269,16 @@ const Scenery = (() => {
         const u = (f * (0.18 + noise(i, 1) * 0.3) + noise(i, 2) * 200) % 200 - 10;
         const x = (noise(i, 3) * 320 + Math.sin(f / 40 + i) * 8 + 320) % 320;
         oval(ctx, x, u, 0.6 + noise(i, 4) * 0.7, 0.6 + noise(i, 4) * 0.7, 'rgba(255,255,255,0.9)');
+      }
+    } else if (theme === 'desert') {
+      for (let i = 0; i < 22; i++) {                                     // blowing sand
+        const x = (noise(i, 3) * 320 + f * (0.5 + noise(i, 1) * 0.6)) % 340 - 10, y = noise(i, 2) * 180 + Math.sin(f / 30 + i) * 3;
+        ctx.fillStyle = 'rgba(255,238,190,0.7)'; ctx.fillRect(x, y, 2.4, 0.7);
+      }
+    } else if (theme === 'tomb') {
+      for (let i = 0; i < 14; i++) {                                     // slow golden dust
+        const u = (f * (0.08 + noise(i, 1) * 0.08) + noise(i, 2) * 190) % 190;
+        ctx.globalAlpha = 0.35; oval(ctx, noise(i, 3) * 320 + Math.sin(f / 45 + i) * 9, u - 5, 0.7, 0.7, '#ffe6a0'); ctx.globalAlpha = 1;
       }
     } else {
       const frost = room.id.charAt(0) === 'T';                           // the frosty tunnels snow a little
