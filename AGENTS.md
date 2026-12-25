@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-Together Tales is a two-player browser game for a parent and their 6-year-old, played on one keyboard. Read `docs/SPEC.md`, `docs/PLAN.md`, `docs/CHAPTER_TWO.md` and `docs/CHAPTER_THREE.md` (the newer chapter plans; they win where they differ) before changing gameplay. Keep the game friendly to a first-time gamer.
+Together Tales is a two-player browser game for a parent and their 6-year-old, played on one keyboard. Read `docs/SPEC.md`, `docs/PLAN.md`, `docs/CHAPTER_TWO.md`, `docs/CHAPTER_THREE.md` and `docs/REPLAY.md` (the newer plans; they win where they differ) before changing gameplay. Keep the game friendly to a first-time gamer.
 
 ## How we work
 - **Use pull requests.** Never push to `main`. Make a branch, open a pull request, and describe what changed and how you tested it.
@@ -19,6 +19,10 @@ Resetting a room is bad game design. Every puzzle must give the players a way, i
 - Everything sold is for looks only. Never sell anything that changes how the game plays.
 - Every room gets coins by itself, and every slime and boss pays. A new chapter needs only a stall in its first room: `{ t: 'shop', col, row }`.
 - New shop things go in `Wallet.ITEMS` and in `SLOTS` in `src/save.js`, and are drawn in `src/art.js`.
+
+## Treasure chests (`src/chests.js`)
+- Optional treasure in old chapters that needs tools earned later. The story must never need a chest.
+- A new chest goes in `Chests.LIST` and in `CHESTS` in `src/save.js`, on open ground that blocks no path. `test/chests.test.js` plays each one.
 
 ## Tech rules
 - Plain HTML, CSS and JavaScript. No build step, no framework, no runtime dependencies. The game must work when `index.html` is opened directly and when served by GitHub Pages.

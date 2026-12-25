@@ -17,6 +17,9 @@ const Wallet = (() => {
     { id: 'sparkles', slot: 'trail', name: 'Sparkle trail', price: 25 },
     { id: 'snowtrail', slot: 'trail', name: 'Snowflake trail', price: 25 },
     { id: 'bubbles', slot: 'trail', name: 'Bubble trail', price: 40 },
+    { id: 'dragonsuit', slot: 'suit', name: 'Lava dragon suit', price: 100 },
+    { id: 'snowsuit', slot: 'suit', name: 'Snowman suit', price: 120 },
+    { id: 'knight', slot: 'suit', name: 'Knight armor', price: 150 },
   ];
   const item = id => ITEMS.find(i => i.id === id) || null;
 
@@ -60,7 +63,7 @@ const Wallet = (() => {
 
   // ---------------------------------------------------------------- where the coins lie in a room
   // Only tiles that can be walked to from the start without solving anything, so a coin is never a tease.
-  const BLOCKED = 'TW#CVgL';
+  const BLOCKED = 'TW#CVgL';   // and chests are solid
   function spots(room, n) {
     const T = 16, OY = 2, rows = room.grid.length, cols = room.grid[0].length;
     const shut = new Set(), busy = new Set(), at = (c, r) => c + ',' + r;
@@ -68,7 +71,7 @@ const Wallet = (() => {
       if (['gate', 'tug', 'door', 'wall', 'gloom'].includes(e.t)) for (const r of e.rows) shut.add(at(e.col, r));
       else if (e.col !== undefined && e.row !== undefined) {
         busy.add(at(e.col, e.row));
-        if (['npc', 'bell', 'torch', 'drift', 'rock', 'block', 'pillar', 'shop'].includes(e.t)) shut.add(at(e.col, e.row));
+        if (['npc', 'bell', 'torch', 'drift', 'rock', 'block', 'pillar', 'shop', 'chest'].includes(e.t)) shut.add(at(e.col, e.row));
         if (e.t === 'shop' || e.cart) { shut.add(at(e.col + 1, e.row)); shut.add(at(e.col + 2, e.row)); }
       }
       if (e.t === 'exit') for (let c = e.zone[0]; c <= e.zone[2]; c++) for (let r = e.zone[1]; r <= e.zone[3]; r++) busy.add(at(c, r));
@@ -104,6 +107,7 @@ const Shop = (() => {
   const who = ['dad', 'son'];
   let sel = { dad: 0, son: 0 }, ask = { dad: null, son: null }, note = '';
   const ROWS = () => Wallet.ITEMS.length + 1;                           // the last row is "All done"
+  const SHOWN = 12;                                                    // rows that fit on the screen at once
   function open() { sel = { dad: 0, son: 0 }; ask = { dad: null, son: null }; note = ''; }
   // Returns true when somebody is done shopping.
   function key(code) {
@@ -139,8 +143,11 @@ const Shop = (() => {
       (w === 'dad' ? dad : son)(ctx, 0, 0, { t, wear: trying, walk: trying.trail ? t : 0, face: trying.trail ? { x: 1, y: 0 } : { x: 0, y: 1 } });
       ctx.restore();
       ctx.font = UI_FONT(8, true); label(ctx, w === 'dad' ? 'Dad' : 'Son', x + 10, 36, '#fffbe0', 'left');
-      for (let i = 0; i < ROWS(); i++) {
-        const y = 68 + i * 8.4, on = i === sel[w], thing = Wallet.ITEMS[i];
+      const first = Math.max(0, Math.min(ROWS() - SHOWN, sel[w] - SHOWN + 3));     // scroll, keeping what comes next in view
+      if (first > 0) label(ctx, '▲', x + 138, 36, '#ffe36e');
+      if (first + SHOWN < ROWS()) label(ctx, '▼', x + 138, 45, '#ffe36e');
+      for (let i = first; i < first + SHOWN; i++) {
+        const y = 68 + (i - first) * 8.4, on = i === sel[w], thing = Wallet.ITEMS[i];
         if (on) pill(ctx, x + 4, y - 6.4, 140, 8.4, 3, '#ffe36e');
         ctx.font = UI_FONT(6.5, on);
         const ink = on ? '#2b1d14' : '#fffbe0', put = (s, px, color, align) => { ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, px, y); ctx.textAlign = 'left'; };

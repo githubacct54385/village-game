@@ -39,7 +39,7 @@ test('random text, empty text and non-strings are refused', () => {
 test('files from other games or unknown versions are refused', () => {
   const e = exported(good());
   assert.equal(Save.parseFile(JSON.stringify({ ...e, game: 'other' })).ok, false);
-  for (const v of [0, 4, 99, '2', '1', null]) assert.equal(Save.parseFile(JSON.stringify({ ...e, version: v })).ok, false);
+  for (const v of [0, 5, 99, '2', '1', null]) assert.equal(Save.parseFile(JSON.stringify({ ...e, version: v })).ok, false);
   assert.equal(Save.parseFile(JSON.stringify({ game: 'village-game', data: e.data, checksum: e.checksum })).ok, false);
 });
 
@@ -94,7 +94,7 @@ test('a __proto__ or constructor key cannot pollute anything', () => {
 
 test('a valid import returns only the known fields', () => {
   const r = Save.parseFile(Save.exportText(good()));
-  assert.deepEqual(Object.keys(r.data).sort(), ['best', 'bought', 'chapter', 'checkpoint', 'coins', 'collectibles', 'helped', 'quests', 'stage', 'tools', 'worn']);
+  assert.deepEqual(Object.keys(r.data).sort(), ['best', 'bought', 'chapter', 'checkpoint', 'chests', 'coins', 'collectibles', 'helped', 'quests', 'stage', 'tools', 'worn']);
 });
 
 test('an exported save holds game progress only', () => {
@@ -132,7 +132,7 @@ test('quest list only accepts known quests, once each', () => {
 });
 
 test('old version 1 save files still import, with no quests finished', () => {
-  const { quests, coins, bought, worn, ...v1 } = good();
+  const { quests, coins, bought, worn, chests, ...v1 } = good();
   const FIELDS_V1 = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
   let h = 0x811c9dc5; const text = JSON.stringify(FIELDS_V1.map(k => v1[k]));
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }

@@ -11,7 +11,7 @@ const GameMap = (() => {
   };
   const ids = Object.keys(NODES).map(Number);
 
-  // state: { done: [stage ids], current: stage id, quest: true while the side quest is open, got, total }
+  // state: { done: [stage ids], current: stage id, quest: true while the side quest is open, treasure: [stage ids with a chest to open], got, total }
   function draw(ctx, state) {
     const done = new Set(state.done || []);
     const chapter = state.current > 13 ? 3 : state.current > 8 ? 2 : 1;   // each chapter has its own page
@@ -62,6 +62,12 @@ const GameMap = (() => {
       ctx.fillStyle = '#2b1d14'; ctx.fillText(String(id), n.x, n.y + 3);
       if (cur) { ctx.fillStyle = '#e0484a'; ctx.fillRect(n.x - 1, n.y - 21, 3, 6); ctx.fillRect(n.x - 3, n.y - 16, 7, 2); ctx.fillRect(n.x - 2, n.y - 14, 5, 2); }
     }
+    for (const id of state.treasure || []) if (page.includes(id)) {     // a little chest marks hidden treasure
+      const n = NODES[id];
+      ctx.fillStyle = '#2b1d14'; ctx.fillRect(n.x - 16, n.y + 3, 10, 8);
+      ctx.fillStyle = '#9a6234'; ctx.fillRect(n.x - 15, n.y + 4, 8, 6);
+      ctx.fillStyle = '#f0c53c'; ctx.fillRect(n.x - 15, n.y + 6, 8, 1.4); ctx.fillRect(n.x - 12, n.y + 5.5, 2, 2.5);
+    }
     if (state.quest) {                                                // a "?" marks the side quest
       const n = NODES[8];
       ctx.fillStyle = '#6a3ab0'; ctx.fillRect(n.x + 8, n.y - 16, 9, 11);
@@ -71,7 +77,7 @@ const GameMap = (() => {
     ctx.font = UI_FONT(7.5);
     const info = (typeof Stages !== 'undefined' && Stages.byId(state.current)) || { name: '' };
     ctx.fillText('You are here: Stage ' + state.current + ', ' + info.name, 160, 148);
-    ctx.fillText('Green = done   Gold = here' + (state.quest ? '   ? = side quest' : ''), 160, 157.5);
+    ctx.fillText('Green = done   Gold = here' + (state.quest ? '   ? = side quest' : '') + ((state.treasure || []).some(id => page.includes(id)) ? '   Chest = treasure' : ''), 160, 157.5);
     if (state.total) ctx.fillText('Collectibles: ' + state.got + ' of ' + state.total, 160, 167);
     ctx.textAlign = 'left';
   }
