@@ -288,6 +288,8 @@ const Adventure = (() => {
   }
   function enterRoom(r, silent) {
     room = r; rt = newRuntime(); back = null;
+    rt.coins = Wallet.spots(r).map(([c, row]) => ({ x: tileCx(c), y: tileCy(row), id: r.id + ':' + c + ',' + row })).filter(q => !s.took[q.id]);
+    rt.fly = [];
     s.gateOpen = {}; s.carry = false; s.water = false; s.planks = s.planks || 0; s.hands = { dad: null, son: null };
     rt.bg = Scenery.paint(r, rt.grid);
     arrive(r.start.dad, r.start.son, silent);
@@ -359,6 +361,7 @@ const Adventure = (() => {
     for (const g of gateRects()) if (overlap(r, g)) return true;
     for (const b of npcBoxes()) if (overlap(r, b)) return true;
     for (const b of ents('bell')) if (overlap(r, bellBox(b))) return true;
+    for (const q of ents('shop')) if (overlap(r, { x: q.col * T, y: OY + q.row * T + 4, w: 32, h: 12 })) return true;
     for (const b of ents('torch')) if (overlap(r, { x: b.col * T + 4, y: OY + b.row * T + 8, w: 8, h: 7 })) return true;
     if (!ignoreRock && rt.rock && overlap(r, rt.rock)) return true;
     for (const b of ents('drift')) if (overlap(r, { x: b.col * T + 3, y: OY + b.row * T + 7, w: 10, h: 8 })) return true;
@@ -455,6 +458,25 @@ const Adventure = (() => {
     for (let i = 0; i < (n || 10); i++) particles.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2, t: 30 + (Math.random() * 20 | 0), c: color || '#ffe36e' });
   }
 
+  // Coins go into the purse at once, so none can be lost; the ones flying up are just for show.
+  function drop(x, y, n) {
+    Wallet.add(n); Sound.play('click');
+    for (let i = 0; i < n; i++) rt.fly.push({ x: x + (i % 5 - Math.min(n - 1, 4) / 2) * 7, y: y - Math.floor(i / 5) * 6, t: 45 + i * 2 });
+  }
+  // Each slime pays one coin, the first time it is popped or put to sleep.
+  const pay = e => { if (!e.paid) { e.paid = true; drop(e.x, e.y - 10, 1); } };
+  function updateCoins() {
+    for (const q of rt.fly) { q.t--; q.y -= 0.35; }
+    rt.fly = rt.fly.filter(q => q.t > 0);
+    rt.coins = rt.coins.filter(q => {
+      if (!players.some(p => Math.abs(p.x - q.x) < 10 && Math.abs(p.y - 4 - q.y) < 10)) return true;
+      s.took[q.id] = true; Wallet.add(1); Sound.play('click'); burst(q.x, q.y, '#ffe36e', 8);
+      if (!s.flags.coinHint && toastT <= 0) { s.flags.coinHint = true; say('A coin! Spend coins at a shop stall, or in the pause menu.', 220); }
+      return false;
+    });
+  }
+  const nearShop = p => ents('shop').some(q => Math.abs(p.x - (q.col * T + 16)) < 26 && Math.abs(p.y - 3 - tileCy(q.row)) < 22);
+
   const inTiles = (p, z) => { const tx = Math.floor(p.x / T), ty = Math.floor((p.y - 3 - OY) / T); return tx >= z[0] && tx <= z[2] && ty >= z[1] && ty <= z[3]; };
   function startSwing(p, target, kind) {
     if (target) { const dx = target.x - p.x, dy = (target.y - 6) - (p.y - 9), l = Math.hypot(dx, dy) || 1; p.face = { x: dx / l, y: dy / l }; }
@@ -478,7 +500,7 @@ const Adventure = (() => {
   function hurtBoss(bo) {
     Sound.play('hit'); bo.hitCd = 40; bo.hp--; bo.flash = 14; burst(bo.x, bo.y - 14, '#ffd34d', 18);
     if (bo.hp > 0) { say('Hit! ' + bo.hp + (bo.hp === 1 ? ' more hit' : ' more hits') + '!', 120); return; }
-    Sound.play('victory'); bo.state = 'dead'; s.flags[bo.flag] = true; burst(bo.x, bo.y - 14, '#ffe36e', 40);
+    Sound.play('victory'); bo.state = 'dead'; s.flags[bo.flag] = true; drop(bo.x, bo.y - 24, 10); burst(bo.x, bo.y - 14, '#ffe36e', 40);
     if (bo.reward) { api.collect(bo.reward); say('You beat the ' + bo.name + '! A shiny crown drops. Walk on to the right!', 300); }
     else say('You beat the ' + bo.name + '! The road is clear. Walk on to the right!', 300);
   }
@@ -576,10 +598,10 @@ const Adventure = (() => {
       if (p === dadP && e.elem) {                        // fire and ice slimes only give in to the opposite mood
         const need = e.elem === 'fire' ? 'ice' : 'fire';
         if (!hasTool('hammer') || s.hammer !== need) { Sound.play('clang'); say('The ' + e.elem + ' slime needs ' + need.toUpperCase() + '! Switch with ' + dadP.modeName + '.', 200); continue; }
-        p.sw.kind = 'hammer'; Sound.play('pop'); e.state = 'dead'; burst(e.x, e.y - 6, need === 'ice' ? '#bff0ff' : '#ffb020', 18);
+        p.sw.kind = 'hammer'; Sound.play('pop'); pay(e); e.state = 'dead'; burst(e.x, e.y - 6, need === 'ice' ? '#bff0ff' : '#ffb020', 18);
       }
-      else if (p === dadP) { Sound.play('pop'); e.state = 'dead'; burst(e.x, e.y - 6, e.purple ? '#c8a0ff' : '#8fe88f', 18); if (!s.flags.slimePopped) { s.flags.slimePopped = true; say('Pop! Dad\'s sword beat the slime. Son: bonk them to make them sleep!', 220); } }
-      else { Sound.play('bonk'); e.state = 'sleep'; e.sleepT = 360; burst(e.x, e.y - 6, '#fffbe0', 8); if (!s.flags.slimeSleep) { s.flags.slimeSleep = true; say('Bonk! Zzz... the slime fell asleep for a while.', 200); } }
+      else if (p === dadP) { Sound.play('pop'); pay(e); e.state = 'dead'; burst(e.x, e.y - 6, e.purple ? '#c8a0ff' : '#8fe88f', 18); if (!s.flags.slimePopped) { s.flags.slimePopped = true; say('Pop! Dad\'s sword beat the slime. Son: bonk them to make them sleep!', 220); } }
+      else { Sound.play('bonk'); pay(e); e.state = 'sleep'; e.sleepT = 360; burst(e.x, e.y - 6, '#fffbe0', 8); if (!s.flags.slimeSleep) { s.flags.slimeSleep = true; say('Bonk! Zzz... the slime fell asleep for a while.', 200); } }
     }
     return true;
   }
@@ -611,6 +633,7 @@ const Adventure = (() => {
   function interact(p) {
     if (p === dadP && rt.boss && rt.boss.kind === 'ember' && puffing(rt.boss) && hasTool('hammer')) { raiseIce(rt.boss); return; }
     if (swingAtEnemy(p)) return;
+    if (nearShop(p)) { KEYS = {}; PauseMenu.open('shop'); paused = true; return; }
     if (blockNear(p) && !ents('bell').some(b => nearBell(p, b))) return;
     if (interactInner(p)) return;
     if (launch(p)) return;
@@ -700,7 +723,7 @@ const Adventure = (() => {
         s.flags[t.id] = true; b.t = 0; Sound.play('bell'); burst(tileCx(t.col), tileCy(t.row), '#bff0ff', 14);
         say(t.look === 'icicle' ? 'CRACK! The shiny icicle drops down!' : 'DING! A hit!', 160);
       }
-      for (const e of rt.enemies) if (b.t > 0 && e.state === 'live' && Math.hypot(b.x - e.x, b.y - (e.y - 6)) < 10) { e.state = 'sleep'; e.sleepT = 360; b.t = 0; Sound.play('pop'); }
+      for (const e of rt.enemies) if (b.t > 0 && e.state === 'live' && Math.hypot(b.x - e.x, b.y - (e.y - 6)) < 10) { pay(e); e.state = 'sleep'; e.sleepT = 360; b.t = 0; Sound.play('pop'); }
       const tx = Math.floor(b.x / T), ty = Math.floor((b.y - OY) / T), ch = (rt.grid[ty] || [])[tx];
       if (b.t > 0 && (ch === undefined || ch === '#' || ch === 'T' || gateRects().some(g => overlap({ x: b.x - 2, y: b.y - 2, w: 4, h: 4 }, g)))) b.t = 0;
       if (b.t <= 0) burst(b.x, b.y, '#ffffff', 5);
@@ -973,7 +996,7 @@ const Adventure = (() => {
     updateEnemies(); updateBoss(); updateBalls(); slideBlocks(); updateSpouts();
     if (hasTool('hook') && !s.flags.hookHint && players.some(p => ents('post').some(po => inTiles(p, po.from)))) { s.flags.hookHint = true; say('A glowing post! Son: press ACTION to throw the grappling hook. The rope stays tied!', 320); }
     if (!hasTool('boots') && !s.flags.bootsHint && players.some(p => [-9, 0, 9].some(dx => (rt.grid[Math.floor((p.y - 3 - OY) / T)] || [])[Math.floor((p.x + dx) / T)] === 'L'))) { s.flags.bootsHint = true; say('Cooled lava! It is too hot to walk on without special boots.', 220); }
-    updateGates(); pickups(); checkExits();
+    updateGates(); pickups(); updateCoins(); checkExits();
     if (!s.completePending && room.hint && roomT === 1100 && !Object.values(s.gateOpen).some(Boolean)) say(room.hint, 420);
     if (s.completePending) { s.completePending = false; mode = 'complete'; doneT = 0; }
   }
@@ -1031,6 +1054,7 @@ const Adventure = (() => {
   const centered = (text, y, color) => label(scene, text, 160, y, color);
   // What to say in the strip under the room, when there is no message. Nothing is ever written over the floor.
   function prompt() {
+    for (const p of players) if (nearShop(p)) return [p.name + ': press ' + p.actName + ' to visit the Silly Shop', '#ffe36e'];
     for (const p of players) if (ents('bell').some(b => nearBell(p, b))) return [p.name + ': press ' + p.actName + ' to put the rocks and blocks back', '#ffe36e'];
     const held = players.find(p => p.grab);
     if (held) return [held.name + ' has grabbed it: walk to push or pull, let go to drop it', '#9dffb0'];
@@ -1082,6 +1106,7 @@ const Adventure = (() => {
     }
     scene.drawImage(darkLayer, 0, 0);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (rt.grid[r][c] === 'V') glow(scene, tileCx(c), tileCy(r), 17 + Math.sin(f / 20 + c + r) * 2, '255,110,25', 0.4);
+    for (const q of rt.coins) glow(scene, q.x, q.y, 9, '255,220,90', 0.45);        // coins glint in the dark
     for (const p of players) glow(scene, p.x, p.y - 8, room.dark * 0.8, p === sonP && hasTool('lantern') ? '255,196,100' : '150,160,255', p === sonP && hasTool('lantern') ? 0.17 : 0.08);
     for (const t of ents('torch')) if (s.flags[t.id]) glow(scene, tileCx(t.col), tileCy(t.row) - 8, 38 + Math.sin(f / 7) * 3, '255,140,40', 0.4);
   }
@@ -1187,6 +1212,8 @@ const Adventure = (() => {
       scene.fillStyle = 'rgba(0,0,0,0.25)'; scene.fillRect(cx - 5, cy + 7, 10, 2);
       collectibleArt(scene, k.id, cx, cy); sparkle(scene, cx + 6, cy - 7, f + k.col);
     }
+    for (const q of ents('shop')) items.push({ y: OY + q.row * T + 16, draw: () => stallArt(scene, q.col * T, OY + q.row * T, f) });
+    for (const q of rt.coins) items.push({ y: q.y + 3, draw: () => { shadow(scene, q.x, q.y + 4, 6); coinArt(scene, q.x, q.y + Math.sin(f / 14 + q.x) * 1.2, f + q.x); } });
     for (const b of rt.blocks) {
       const grabbed = players.some(p => p.grab && p.grab.b === b);
       const nearer = !grabbed && players.find(p => !p.grab && Math.abs(b.x + 7 - p.x) < 24 && Math.abs(b.y + 7 - (p.y - 3)) < 24);
@@ -1277,6 +1304,7 @@ const Adventure = (() => {
       for (let k = 0; k <= n; k++) { scene.fillStyle = k % 2 ? ROPE[1] : ROPE[0]; scene.fillRect(Math.round(sx + (tx - sx) * k / n), Math.round(sy + (ty - sy) * k / n), 2, 2); }
     }
     drawLights(); drawParticles();
+    for (const q of rt.fly) coinArt(scene, q.x, q.y, f * 3 + q.x);
     if (!room.dark) for (const b of bugs) { const w = Math.floor(f / 6 + b.a) % 2; scene.fillStyle = b.c; scene.fillRect(Math.round(b.x) - 1, Math.round(b.y) - (w ? 1 : 0), 1, 2); scene.fillRect(Math.round(b.x) + 1, Math.round(b.y) - (w ? 1 : 0), 1, 2); scene.fillStyle = OUT; scene.fillRect(Math.round(b.x), Math.round(b.y), 1, 2); }
     Scenery.ambience(scene, room, rt.grid, f);
     scene.drawImage(vignette, 0, 0);
@@ -1298,6 +1326,8 @@ const Adventure = (() => {
       glow(scene, 9, 9, 8, fire ? '255,140,30' : '130,220,255', 0.8); oval(scene, 9, 9, 2.6, 2.6, fire ? '#ffc040' : '#c8f4ff');
       label(scene, txt, 15, 11.4, fire ? '#ffc040' : '#a8ecff', 'left');
     }
+    const purse = String(Wallet.coins()), pw = scene.measureText(purse).width + 17, px = (s.keys > 0 ? 266 : 317) - pw;
+    panel(scene, px, 2, pw, 13); coinArt(scene, px + 7, 8.5, 0); label(scene, purse, px + 13, 11, '#ffe36e', 'left');
     if (s.keys > 0) { panel(scene, 270, 2, 47, 13); keyArt(scene, 281, 8.5); label(scene, 'x ' + s.keys, 297, 11, '#fffbe0', 'left'); }
     if (rt.boss && rt.boss.state !== 'dead') {
       const bo = rt.boss, w = Math.max(scene.measureText(bo.name).width + bo.max * 10 + 16, 70), x = 160 - w / 2;
@@ -1390,7 +1420,7 @@ const Adventure = (() => {
     // inv: what the family already owns ({tools, helped, collectibles}). fromCheckpoint starts in the stage's checkpoint room.
     start(id, fromCheckpoint, test, inv) {
       stageId = id; stage = Chapter1.stages[id]; testRun = !!test; applyControls(); KEYS = {}; paused = false; mode = 'play'; f = 0; particles = []; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
-      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, ammo: 0, hands: { dad: null, son: null }, planks: 0, carry: false, water: false, hammer: 'fire', keys: 0, completePending: false };
+      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, ammo: 0, hands: { dad: null, son: null }, planks: 0, carry: false, water: false, hammer: 'fire', keys: 0, completePending: false, took: {} };
       enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
       titleT = 170; titleText = ['STAGE ' + id, stage.name];
       running = true; acc = 0; lastT = performance.now();
@@ -1399,7 +1429,7 @@ const Adventure = (() => {
     stop() { running = false; },
     _debug: {
       step(n) { for (let i = 0; i < n; i++) update(); render(); },
-      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), hammer: s.hammer, water: s.water, ammo: s.ammo, hands: Object.assign({}, s.hands), inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast, enemies: rt.enemies.map(e => ({ id: e.id, state: e.state, x: e.x, y: e.y })), zip: players.map(p => !!p.zip), paused, menu: PauseMenu.state(), keys: s.keys, blocks: rt.blocks.map(b => [b.x, b.y]), grab: players.map(p => !!p.grab), boss: rt.boss && { dome: !!rt.boss.dome, state: rt.boss.state, hp: rt.boss.hp, x: rt.boss.x, y: rt.boss.y, stunT: rt.boss.stunT, tt: rt.boss.tt }, sw: players.map(p => !!p.sw) }),
+      state: () => ({ stage: stageId, room: room.id, mode, flags: Object.assign({}, s.flags), gateOpen: Object.assign({}, s.gateOpen), hammer: s.hammer, water: s.water, ammo: s.ammo, hands: Object.assign({}, s.hands), inv: JSON.parse(JSON.stringify(s.inv)), planks: s.planks, carry: s.carry, dad: [dadP.x, dadP.y], son: [sonP.x, sonP.y], rock: rt.rock && [rt.rock.x, rt.rock.y], toast, coins: rt.coins.map(q => [q.x, q.y]), enemies: rt.enemies.map(e => ({ id: e.id, state: e.state, x: e.x, y: e.y })), zip: players.map(p => !!p.zip), paused, menu: PauseMenu.state(), keys: s.keys, blocks: rt.blocks.map(b => [b.x, b.y]), grab: players.map(p => !!p.grab), boss: rt.boss && { dome: !!rt.boss.dome, state: rt.boss.state, hp: rt.boss.hp, x: rt.boss.x, y: rt.boss.y, stunT: rt.boss.stunT, tt: rt.boss.tt }, sw: players.map(p => !!p.sw) }),
       room(id) { enterRoom(stage.rooms[id], true); },
       blocked: (who, x, y) => solidsAt({ x: x - 4, y: y - 6, w: 8, h: 6 }, who),
       killEnemies() { for (const e of rt.enemies) e.state = 'dead'; },

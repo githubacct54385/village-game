@@ -111,12 +111,17 @@ function person(ctx, x, y, look, o) {
   const { legH, legW, bodyW, bodyH, headR } = look;
   const hip = y - legH + lift, neck = hip - bodyH, hy = neck - headR + 1.4;
   shadow(ctx, x, y, bodyW + 4);
+  const wear = o.wear || (typeof Wallet !== 'undefined' ? Wallet.outfit(look.who) : {});   // silly shop things: looks only
+  const boot = BOOT_COLORS[wear.boots] || look.boot;
+  if (wear.trail && walking) trailArt(ctx, wear.trail, x, y, fx, fy, t);
+  const cape = () => wear.cape && capeArt(ctx, wear.cape, x, neck, bodyW, bodyH, side, back, t);
+  if (!back) cape();
 
   const leg = (lx, up, swing) => {
     pill(ctx, lx - legW / 2 + swing * 0.6, hip - 1, legW, legH + 1 - up, 1, OUT);
     pill(ctx, lx - legW / 2 + swing * 0.6 + 0.5, hip - 0.5, legW - 1, legH - up, 0.8, look.pants[1]);
-    pill(ctx, lx - legW / 2 + swing - 0.3 + (side > 0 ? 0.5 : side < 0 ? -0.5 : 0), y - 2.4 - up, legW + 0.6, 2.8, 1.1, look.boot[3]);
-    pill(ctx, lx - legW / 2 + swing + 0.1 + (side > 0 ? 0.5 : side < 0 ? -0.5 : 0), y - 2.1 - up, legW - 0.2, 1.8, 0.8, look.boot[1]);
+    pill(ctx, lx - legW / 2 + swing - 0.3 + (side > 0 ? 0.5 : side < 0 ? -0.5 : 0), y - 2.4 - up, legW + 0.6, 2.8, 1.1, boot[3]);
+    pill(ctx, lx - legW / 2 + swing + 0.1 + (side > 0 ? 0.5 : side < 0 ? -0.5 : 0), y - 2.1 - up, legW - 0.2, 1.8, 0.8, boot[1]);
   };
   const gap = bodyW * 0.23;
   if (side) { leg(x - 0.6, Math.max(0, stride) * 1.4, -stride * 2.2); leg(x + 0.6, Math.max(0, -stride) * 1.4, stride * 2.2); }
@@ -136,6 +141,7 @@ function person(ctx, x, y, look, o) {
   pill(ctx, x - w / 2 + 1.1, neck + 1.2, 1.3, bodyH - 3.4, 0.7, look.shirt[0]);
   look.trim(ctx, x, neck, w, bodyH, side, back);
   if (side) arm(x - side * 0.4, stride * 2.4);
+  if (back) cape();
 
   look.behind(ctx, x, hy, headR, side, back);
   oval(ctx, x, hy, headR, headR, OUT);
@@ -150,9 +156,70 @@ function person(ctx, x, y, look, o) {
     for (const ex of side ? [side * headR * 0.62] : [-headR * 0.62, headR * 0.62]) oval(ctx, x + ex, hy + 1.8, 0.9, 0.55, 'rgba(230,90,80,0.45)');
   }
   look.hair(ctx, x, hy, headR, side, back);
+  if (wear.hat) hatArt(ctx, wear.hat, x, hy - headR + 0.6, headR, t);
 }
+// ---------- silly shop things ----------
+const BOOT_COLORS = { pinkboots: ['#ffc0e0', '#ff6ab0', '#c03a7a', '#7a1f4a'], bananaboots: ['#fff6a0', '#ffd820', '#c89a10', '#6a4a08'] };
+const RAINBOW = ['#e0484a', '#ff9a2a', '#ffe36e', '#4fbf5a', '#3a8fd0', '#9a6ad8'];
+function capeArt(ctx, kind, x, neck, w, h, side, back, t) {
+  const flap = Math.sin(t / 9) * 0.8, lean = side ? -side * 4 : 0, top = neck + 1, bottom = neck + h + 3;
+  const l = x - w / 2 - (back ? 0.5 : 2.5), r = x + w / 2 + (back ? 0.5 : 2.5);
+  const shape = [[x - w / 2 + 1, top], [x + w / 2 - 1, top], [r + lean + flap, bottom], [l + lean + flap, bottom]];
+  poly(ctx, shape.map(([px, py], i) => [px + (i === 0 || i === 3 ? -0.7 : 0.7), py + (i > 1 ? 0.7 : -0.5)]), OUT);
+  if (kind === 'redcape') { poly(ctx, shape, '#d8343c'); return; }
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  RAINBOW.forEach((c, i) => poly(ctx, [mix(shape[0], shape[1], i / 6), mix(shape[0], shape[1], (i + 1) / 6), mix(shape[3], shape[2], (i + 1) / 6), mix(shape[3], shape[2], i / 6)], c));
+}
+function hatArt(ctx, kind, x, y, r, t) {   // y = the top of the head
+  if (kind === 'party') {
+    poly(ctx, [[x - 3.8, y + 0.5], [x, y - 9], [x + 3.8, y + 0.5]], OUT); poly(ctx, [[x - 3, y], [x, y - 7.8], [x + 3, y]], '#ff5ac0');
+    poly(ctx, [[x - 1.9, y - 2.8], [x + 1.9, y - 2.8], [x + 1.3, y - 4.4], [x - 1.3, y - 4.4]], '#ffe36e'); oval(ctx, x, y - 9, 1.6, 1.6, '#8fe8ff');
+  } else if (kind === 'propeller') {
+    oval(ctx, x, y + 0.4, r, 3, OUT); oval(ctx, x, y + 0.2, r - 0.7, 2.3, '#3a7fe0'); oval(ctx, x - 1.5, y - 0.4, 2, 1, '#e0484a');
+    ctx.fillStyle = OUT; ctx.fillRect(x - 0.4, y - 4.6, 0.8, 3);
+    const w = Math.abs(Math.cos(t / 4)) * 5 + 0.8;
+    oval(ctx, x - w / 2 - 0.3, y - 4.6, w / 2 + 0.3, 1.2, '#ffe36e'); oval(ctx, x + w / 2 + 0.3, y - 4.6, w / 2 + 0.3, 1.2, '#4fbf5a');
+  } else if (kind === 'chicken') {
+    sphere(ctx, x, y - 0.8, r - 0.6, 3.6, ['#ffffff', '#f6f2e6', '#cfc8b4', OUT]);
+    for (const d of [-1.6, 0, 1.6]) oval(ctx, x + d, y - 4.6 - (d ? 0 : 0.6), 1.2, 1.4, '#e0484a');
+    for (const d of [-1.8, 1.8]) oval(ctx, x + d, y - 1.6, 0.6, 0.8, OUT);
+    poly(ctx, [[x - 1.8, y], [x + 1.8, y], [x, y + 2.4]], '#ff9a2a');
+  } else if (kind === 'crown') {
+    const pts = [[x - 4.6, y + 0.8], [x - 4.6, y - 5], [x - 2.2, y - 2], [x, y - 6], [x + 2.2, y - 2], [x + 4.6, y - 5], [x + 4.6, y + 0.8]];
+    poly(ctx, pts.map(([px, py]) => [px + (px - x) * 0.14, py + (py < y - 1 ? -0.8 : 0.7)]), OUT); poly(ctx, pts, '#f0c53c');
+    oval(ctx, x, y - 0.8, 0.9, 0.9, '#e0484a');
+  }
+}
+// Little things drifting along behind someone who is walking.
+function trailArt(ctx, kind, x, y, fx, fy, t) {
+  for (let i = 0; i < 4; i++) {
+    const u = ((t / 24 + i / 4) % 1), px = x - fx * (5 + u * 16) + Math.sin(i * 2.4 + t / 11) * 3, py = y - 5 - fy * (4 + u * 14) - u * 4 + Math.cos(i * 1.9 + t / 13) * 2;
+    ctx.save(); ctx.globalAlpha *= 1 - u * 0.8;
+    if (kind === 'sparkles') { ctx.fillStyle = i % 2 ? '#ffe36e' : '#ff9ad0'; ctx.fillRect(px - 0.4, py - 2, 0.8, 4); ctx.fillRect(px - 2, py - 0.4, 4, 0.8); }
+    else if (kind === 'snowtrail') { ctx.fillStyle = '#ffffff'; for (let k = 0; k < 3; k++) { ctx.save(); ctx.translate(px, py); ctx.rotate(k * 1.047); ctx.fillRect(-2, -0.35, 4, 0.7); ctx.restore(); } }
+    else { oval(ctx, px, py, 2, 2, 'rgba(190,240,255,0.75)'); oval(ctx, px - 0.6, py - 0.6, 0.6, 0.6, '#ffffff'); }
+    ctx.restore();
+  }
+}
+// A gold coin with a snowflake-bright star, turning as it lies there.
+function coinArt(ctx, x, y, t) {
+  const w = 1 + 2.8 * Math.abs(Math.cos(t / 16));
+  oval(ctx, x, y, w + 0.7, 4.5, OUT); oval(ctx, x, y, w, 3.8, '#f0c53c'); oval(ctx, x, y, w * 0.6, 2.4, '#ffe36e');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 0.3, y - 1.8, 0.6, 3.6); ctx.fillRect(x - w * 0.45, y - 0.3, w * 0.9, 0.6);
+}
+// The shopkeeper's stall. (x, y) is its top left tile.
+function stallArt(ctx, x, y, t) {
+  shadow(ctx, x + 16, y + 16, 36);
+  rect(ctx, x + 1, y - 2, 2, 17, WOOD_DARK); rect(ctx, x + 29, y - 2, 2, 17, WOOD_DARK);
+  sphere(ctx, x + 16, y + 2, 4.5, 4.5, SKIN); eyes(ctx, x + 16, y + 2); hatArt(ctx, 'propeller', x + 16, y - 2, 4.5, t);
+  rect(ctx, x, y + 6, 32, 10, WOOD);
+  coinArt(ctx, x + 8, y + 11, t); hatArt(ctx, 'party', x + 24, y + 13, 4, t);
+  for (let i = 0; i < 6; i++) oval(ctx, x + 2.8 + i * 5.3, y - 7, 2.9, 3, i % 2 ? '#ffffff' : '#e0484a');
+  pill(ctx, x - 0.5, y - 10, 33, 3.5, 1.5, '#e0484a');
+}
+
 const DAD_LOOK = {
-  seed: 1, legH: 7, legW: 3.6, bodyW: 11, bodyH: 10, headR: 5.4, shirt: SHIRT, pants: PANTS, boot: BOOT,
+  who: 'dad', seed: 1, legH: 7, legW: 3.6, bodyW: 11, bodyH: 10, headR: 5.4, shirt: SHIRT, pants: PANTS, boot: BOOT,
   behind() {},
   trim(ctx, x, neck, w, h, side, back) {
     ctx.fillStyle = '#4a3020'; ctx.fillRect(x - w / 2 + 0.7, neck + h - 2.6, w - 1.4, 1.5);
@@ -171,7 +238,7 @@ const DAD_LOOK = {
   },
 };
 const SON_LOOK = {
-  seed: 3, legH: 5, legW: 2.9, bodyW: 8.6, bodyH: 8, headR: 4.9, shirt: HOOD, pants: NAVY, boot: BOOT,
+  who: 'son', seed: 3, legH: 5, legW: 2.9, bodyW: 8.6, bodyH: 8, headR: 4.9, shirt: HOOD, pants: NAVY, boot: BOOT,
   behind(ctx, x, hy, r, side, back) { if (!back) { oval(ctx, x - side * 1.6, hy + 0.6, r + 1.3, r + 0.9, OUT); oval(ctx, x - side * 1.6, hy + 0.6, r + 0.7, r + 0.3, HOOD[2]); } },
   trim(ctx, x, neck, w, h, side, back) {
     if (back) { oval(ctx, x, neck + 2.5, 3, 2.6, HOOD[2]); return; }

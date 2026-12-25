@@ -14,6 +14,7 @@ applyControls();
 
 let KEYS = {};
 let fish = [];
+let coins = [];                 // floating down to the raft: stand in their way to catch them
 // Difficulty numbers come from Options.raft(), set when a run starts.
 let REACH_X = 42, REACH_Y = 26, FISH_SPEED = 0.6, RAPIDS_SPEED = 0.9, WARN_FRAMES = 130, SPAWN = 120, RAPIDS_SPAWN = 80;
 function applyDifficulty() {
@@ -38,7 +39,7 @@ function raftPauseInfo() {
 
 function reset(fromCheckpoint) {
   usedCheckpoint = !!fromCheckpoint;
-  fish = []; f = fromCheckpoint ? CHECKPOINT_AT : 0; raft = RAFT_MAX; score = 0; state = 'play'; splash = [];
+  fish = []; f = fromCheckpoint ? CHECKPOINT_AT : 0; raft = RAFT_MAX; score = 0; state = 'play'; splash = []; coins = [];
   dadP.x = 138; dadP.y = 140; sonP.x = 182; sonP.y = 140;
 }
 
@@ -53,7 +54,7 @@ function swipe(p) {
     if (Math.abs(dx) < REACH_X && Math.abs(dy) < REACH_Y) {
       fsh.knocked = true; Sound.play('bonk');
       fsh.vx = (dx >= 0 ? 1 : -1) * 3;
-      score++;
+      score++; Wallet.add(1);
     }
   }
 }
@@ -113,6 +114,13 @@ function update() {
   if (shake > 0) shake--;
 
   players.forEach(movePlayer);
+
+  if (f % 100 === 50) coins.push({ x: BOAT.x + 10 + Math.random() * (BOAT.w - 20), y: -8 });
+  coins = coins.filter(c => {
+    c.y += rapids ? 1.6 : 0.9;
+    if (players.some(p => Math.abs(p.x - c.x) < 11 && Math.abs(p.y - 6 - c.y) < 11)) { Wallet.add(1); Sound.play('click'); return false; }
+    return c.y < H + 8;
+  });
 
   const interval = rapids ? RAPIDS_SPAWN : SPAWN;
   if (f % interval === 0) {
@@ -297,6 +305,7 @@ function drawHUD() {
   oval(scene, 10 + 83 * done, 26.5, 3, 3, OUT); oval(scene, 10 + 83 * done, 26.5, 2, 2, '#ffe36e');
 
   scene.font = UI_FONT(8, true);
+  coinArt(scene, 112, 11.5, 0); label(scene, String(Wallet.coins()), 118, 14.4, '#ffe36e', 'left');
   const text = 'fish fended: ' + score, w = scene.measureText(text).width + 14;
   panel(scene, W - 4 - w, 4, w, 15); label(scene, text, W - 4 - w / 2, 14.4);
   scene.restore();
@@ -356,6 +365,7 @@ function render() {
   scene.save(); scene.beginPath(); scene.rect(0, 0, W, H); scene.clip();
   drawWater(); drawRaft(); drawWarnings(); drawFish(); drawSplash();
   for (const p of players) p.sprite(scene, p.x, p.y, { face: { x: p.dx ? Math.sign(p.dx) : 0, y: p.dx ? 0 : p.dy < 0 ? -1 : 1 }, walk: p.dx || p.dy ? f + (p === sonP ? 7 : 0) : 0, t: f });
+  for (const c of coins) coinArt(scene, c.x, c.y, f + c.x);
   drawSwipes();
   Scenery.ambience(scene, RIVER, RIVER_GRID, f);
   scene.restore();

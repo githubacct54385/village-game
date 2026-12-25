@@ -13,8 +13,10 @@
     $('overlay').hidden = name === null;
   }
   function note(text) { $('noteText').textContent = text; show('note'); }
+  // The purse lives in shop.js; every change to it is written into the save.
+  const openPurse = () => Wallet.load(save, save ? purse => update(v => Object.assign(v, purse)) : null);
   function toMenu() {
-    stopAll();
+    stopAll(); openPurse();
     $('continue').disabled = !save;
     $('selectBtn').hidden = !chapterDone();
     Sound.music('village');
@@ -36,6 +38,7 @@
     if (!Stages.byId(stageId) || !Stages.byId(stageId).ready) { note('That stage is not built yet.'); return; }
     if (!test && !save) { save = Save.blank(); Save.write(save); }
     replay = !!isReplay;
+    if (test) Wallet.load({ coins: 100 }, null); else openPurse();   // test runs get pocket money and save nothing
     show(null); $('game').focus();
     if (stageId === 7) Raft.start(fromCheckpoint, test, inventory(stageId, test));
     else if (Stages.byId(stageId).sled) Sled.start(stageId, fromCheckpoint, test, inventory(stageId, test));
@@ -193,7 +196,7 @@
       $('previewText').textContent =
         'Chapter ' + pending.chapter + ', stage ' + pending.stage +
         ' · tools: ' + (pending.tools.length || 'none') +
-        ' · collectibles: ' + pending.collectibles.length + ' of ' + Save.COLLECTIBLES.length + ' · side quests done: ' + pending.quests.length;
+        ' · collectibles: ' + pending.collectibles.length + ' of ' + Save.COLLECTIBLES.length + ' · side quests done: ' + pending.quests.length + ' · coins: ' + pending.coins;
       $('importPreview').hidden = false;
     };
     r.onerror = () => { $('importErr').textContent = 'Could not read that file.'; };

@@ -2,7 +2,7 @@
 // Drawn on the game canvas and driven by either player's keys, so no mouse is needed.
 // The adventure and the raft run both use it.
 const PauseMenu = (() => {
-  const ITEMS = [['resume', 'Keep playing'], ['map', 'Map'], ['inventory', 'Inventory'], ['collectibles', 'Collectibles'], ['settings', 'Sound and keys'], ['quit', 'Main menu']];
+  const ITEMS = [['resume', 'Keep playing'], ['map', 'Map'], ['inventory', 'Inventory'], ['collectibles', 'Collectibles'], ['shop', 'Silly shop'], ['settings', 'Sound and keys'], ['quit', 'Main menu']];
   const SETTINGS = ['music', 'sounds', 'swap'];
   const UP = ['KeyW', 'ArrowUp'], DOWN = ['KeyS', 'ArrowDown'], PICK = ['KeyE', 'ShiftRight', 'Slash', 'Enter'], BACK = ['Escape', 'KeyP'];
   const TOOLS = {
@@ -17,9 +17,9 @@ const PauseMenu = (() => {
     launcher: 'Snowball launcher (Son): scoop, then throw',
   };
 
-  let page = 'menu', sel = 0, direct = false, item = 0;
+  let page = 'menu', sel = 0, direct = false, item = 0, ticks = 0;
   // start = 'menu' from Esc, or 'map' when M is pressed during play (then closing it goes straight back to the game).
-  function open(start) { page = start || 'menu'; direct = page !== 'menu'; sel = 0; item = 0; }
+  function open(start) { page = start || 'menu'; direct = page !== 'menu'; sel = 0; item = 0; if (page === 'shop') Shop.open(); }
   const toMenuPage = () => { if (direct) return 'resume'; page = 'menu'; return null; };
 
   // Returns 'resume', 'quit' or null (stay paused).
@@ -34,9 +34,11 @@ const PauseMenu = (() => {
         const id = ITEMS[sel][0];
         if (id === 'resume' || id === 'quit') return id;
         page = id; item = 0;
+        if (id === 'shop') Shop.open();
       }
       return null;
     }
+    if (page === 'shop') return Shop.key(code) ? toMenuPage() : null;
     if (page === 'settings') {
       if (UP.includes(code)) item = (item + SETTINGS.length - 1) % SETTINGS.length;
       else if (DOWN.includes(code)) item = (item + 1) % SETTINGS.length;
@@ -60,13 +62,15 @@ const PauseMenu = (() => {
       ctx.font = UI_FONT(6.5, true); text(direct ? 'M or Esc: back to the game' : 'Esc: back', 8, 173, '#5a3a1a', 'left'); ctx.font = UI_FONT(8);
       return;
     }
+    ticks++;
     const bg = ctx.createLinearGradient(0, 0, 0, 180);
     bg.addColorStop(0, '#1a2148'); bg.addColorStop(1, '#0d1024');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, 320, 180);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 320, 190);          // down over the message strip too
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % 316 + 2, (i * 53) % 176 + 2, i % 3 ? 0.6 : 1.1, i % 3 ? 0.6 : 1.1);
     const title = t => { panel(ctx, 92, 6, 136, 19); ctx.font = UI_FONT(11, true); text(t, 160, 19.6, '#ffe36e'); };
     const row = (y, x, w, on) => { pill(ctx, x, y - 9, w, 13, 6, on ? '#ffe36e' : 'rgba(255,255,255,0.07)'); if (on) { poly(ctx, [[x - 9, y - 6], [x - 3, y - 2.5], [x - 9, y + 1]], '#ffe36e'); poly(ctx, [[x + w + 9, y - 6], [x + w + 3, y - 2.5], [x + w + 9, y + 1]], '#ffe36e'); } };
+    if (page === 'shop') { Shop.draw(ctx, ticks); return; }
     if (page === 'menu') {
       title('PAUSED');
       ctx.font = UI_FONT(9, true);
