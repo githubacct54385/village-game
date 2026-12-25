@@ -31,6 +31,7 @@ const Chapter1 = (() => {
     }),
     start: start(2, 5, 3, 6),
     ents: [
+      { t: 'shop', col: 7, row: 1 },
       { t: 'slime', id: 'sl0', a: [14, 2], b: [14, 8], speed: 0.3 },
       { t: 'hidden', id: 'hd1', col: 0, rows: [8, 9], to: 'SG', msg: 'Rustle! The leaves part. There is a secret path!' },
       { t: 'npc', id: 'fm', kind: 'fishmonger', name: 'Stinky Fishmonger', col: 9, row: 5, cart: true,

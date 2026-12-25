@@ -27,6 +27,7 @@
     g.rect(1, 6, 6, 6, '#');                                        // the old snow shed (bottom left)
     g.set(17, 1, 'g'); g.set(17, 2, '#'); g.set(18, 2, '#');        // a nook only the son fits
   }, [
+    { t: 'shop', col: 13, row: 1 },
     { t: 'npc', id: 'mitten', kind: 'snowman', look: 'mitten', name: 'Mitten', col: 6, row: 2,
       mark: s => !s.flags.scarves,
       talk: s => s.flags.scarves ? { lines: ['Those scarves suit you! Now you will not freeze out there.'] }

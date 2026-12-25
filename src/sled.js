@@ -33,6 +33,10 @@ const Sled = (() => {
   // Cracks in the ice, well apart, each leaving plenty of room on one side.
   const HOLES = [700, 1180, 1620, 2500, 2950, 3400, 3800].map((wx, i) => ({ wx, off: i % 2 ? 0.55 : -0.55, r: 12 }));
   const holeY = h => middle(h.wx) + h.off * cfg.half;
+  // Coins along the ride, weaving from side to side.
+  const COINS = Array.from({ length: 24 }, (_, i) => ({ i, wx: 480 + i * 155, off: [-0.45, 0, 0.45, 0][i % 4] }));
+  const coinY = c => middle(c.wx) + c.off * cfg.half;
+  let took = {};
   function offTrack(x, y) {
     const wx = dist + x;
     if (Math.abs(y - middle(wx)) > cfg.half - 3) return true;
@@ -43,7 +47,7 @@ const Sled = (() => {
     f = 0; things = []; balls = []; bits = []; toastT = 0; nextThing = 260; count = 0; knocked = 0; slam = null; line = 0; cool = 0;
     dist = fromCheckpoint ? HALFWAY : 0; saved = !!fromCheckpoint;
     sled = kind === 'ride' ? { x: 80, y: middle(dist + 80), hurt: 0, face: 1 } : { x: 58, y: 140, hurt: 0, face: 1 };
-    state = 'intro'; stateT = 0;
+    state = 'intro'; stateT = 0; took = {};
   }
   function burst(x, y, color, n) { for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - 0.5) * 2.4, vy: -Math.random() * 2, t: 24 + (Math.random() * 20 | 0), c: color }); }
   function bump(dx, dy) {
@@ -82,6 +86,7 @@ const Sled = (() => {
       }
     }
     things = things.filter(t => !t.gone && screenX(t) > -20);
+    for (const c of COINS) if (!took[c.i] && Math.abs(c.wx - dist - sled.x) < 16 && Math.abs(coinY(c) - sled.y) < 12) { took[c.i] = true; Wallet.add(1); Sound.play('click'); burst(sled.x, sled.y - 12, '#ffe36e', 6); }
     if (sled.hurt <= 0 && offTrack(sled.x, sled.y)) {
       state = 'fall'; stateT = 0; things = []; balls = []; Sound.play('splash');
       say('Whoa! Over the edge! Dad whistles for Jingle...', 150);
@@ -142,12 +147,12 @@ const Sled = (() => {
       b.x += b.vx; b.y += b.vy; b.t--;
       if (kind === 'ride') {
         for (const t of things) if (!t.gone && b.t > 0 && Math.hypot(b.x - screenX(t), b.y - (t.y - 4)) < 11) {
-          t.gone = true; b.t = 0; Sound.play(t.type === 'wolf' ? 'pop' : 'poof'); burst(b.x, b.y, t.type === 'wolf' ? '#c8c8d8' : '#bff0ff', 14);
+          t.gone = true; b.t = 0; Wallet.add(1); Sound.play(t.type === 'wolf' ? 'pop' : 'poof'); burst(b.x, b.y, t.type === 'wolf' ? '#c8c8d8' : '#bff0ff', 14);
         }
       } else if (b.target === 'piece' && knocked < PIECE_SPOTS.length) {
         const p = pieceAt(knocked);
         if (Math.hypot(b.x - p.x, b.y - p.y) < 8) {
-          knocked++; b.t = 0; slam = null; nextThing = Math.max(nextThing, 120); Sound.play('hit'); burst(p.x, p.y, '#ffd34d', 26);
+          knocked++; b.t = 0; Wallet.add(2); slam = null; nextThing = Math.max(nextThing, 120); Sound.play('hit'); burst(p.x, p.y, '#ffd34d', 26);
           const left = PIECE_SPOTS.length - knocked;
           say(left ? 'POP! It fell in the snow! ' + left + ' to go!' : 'All the faces are off! Dad drive close, Son: throw the rope!', 220);
         }
@@ -240,6 +245,7 @@ const Sled = (() => {
     for (let i = 0; i < 40; i++) { const x = ((i * 47 - dist) % 340 + 340) % 340 - 10, y = middle(dist + x) + ((i * 29) % 80 - 40) * cfg.half / 46; oval(scene, x, y, 3, 1, '#c4dcf0'); }
     for (const h of HOLES) { const x = h.wx - dist; if (x > -20 && x < W + 20) { const y = holeY(h); oval(scene, x, y, h.r + 2, (h.r + 2) * 0.8, '#8fb0d8'); oval(scene, x, y + 1, h.r - 1, (h.r - 1) * 0.75, '#14203f'); } }
     if (LENGTH + 80 - dist < W + 20) { const x = LENGTH + 80 - dist; rect(scene, x, middle(LENGTH) - 40, 26, 80, ['#8aa4cc', '#5a7fb0', '#34507c', OUT]); oval(scene, x + 6, middle(LENGTH), 9, 20, '#0e1630'); }
+    for (const c of COINS) { const x = c.wx - dist; if (!took[c.i] && x > -8 && x < W + 8) coinArt(scene, x, coinY(c), f + c.i * 7); }
     for (const t of things) { const x = screenX(t); if (x < W + 6) t.type === 'wolf' ? wolfArt(x, t.y + 4) : iceRockArt(x, t.y + 4); else if (f % 30 < 20) { const y = Math.max(20, Math.min(160, t.y)); panel(scene, 298, y - 9, 19, 18, '#ff5a64'); scene.font = UI_FONT(9, true); label(scene, '\u25c0!', 307.5, y + 3, '#ffb0a8'); } }
     if (state === 'fall') { const k = Math.min(1, stateT / 40); if (stateT < 40) { scene.save(); scene.translate(sled.x, sled.y); scene.scale(1 - k * 0.8, 1 - k * 0.8); scene.rotate(k * 2); drawSled(0, 0, 1); scene.restore(); } else if (stateT > 70) drawSled(-40 + (sled.x + 40) * Math.min(1, (stateT - 70) / 60), middle(dist + sled.x), 1); }
     else if (!(sled.hurt > 0 && sled.hurt % 8 < 3)) drawSled(sled.x, sled.y + 4, 1);
@@ -312,6 +318,7 @@ const Sled = (() => {
     const gw = scene.measureText(goal).width + 16;
     if (state !== 'ending' && state !== 'won') { panel(scene, 160 - gw / 2, -13, gw, 12.5); label(scene, goal, 160, -4, '#ffe36e'); }
     if (kind === 'ride') { panel(scene, 244, 3, 73, 9); pill(scene, 247, 6, 67, 3, 1.5, '#34507c'); pill(scene, 247, 6, Math.max(2, 67 * Math.min(1, dist / LENGTH)), 3, 1.5, '#ffe36e'); }
+    coinArt(scene, 9, 8.5, 0); scene.font = UI_FONT(7, true); label(scene, String(Wallet.coins()), 15, 11, '#ffe36e', 'left'); scene.font = UI_FONT(7.5, true);
     if (toastT > 0 && (state === 'play' || state === 'fall' || state === 'rope')) messageBar(scene, toast);
     else if (state === 'play' || state === 'fall') messageBar(scene, 'Dad: steer with ' + dn.label + '    Son: throw with ' + sn.actName);
     if (state === 'intro') kind === 'ride'

@@ -26,6 +26,7 @@
 
   // ---------------------------------------------------------------- Stage 9: the mountain folk and the hammer
   const v1 = room('V1', 'Cinder Village', g => { divider(g, 16); g.rect(19, 4, 19, 6, '.'); [[2, 1], [7, 1], [12, 1], [2, 9]].forEach(([c, r]) => g.set(c, r, '#')); pools(g, [[9, 1, 10, 1], [14, 1, 15, 2], [14, 8, 15, 9], [3, 9, 4, 9], [8, 9, 9, 9], [18, 1, 18, 2], [18, 8, 18, 9]]); }, [
+    { t: 'shop', col: 12, row: 9 },
     { t: 'npc', id: 'pip', kind: 'pip', name: 'Pip', col: 4, row: 3, talk: s => ({ lines: s.flags.r1
       ? ['WOW! You SMASHED it! Can I have a piece? No? Okay! Bye! Come back! Bye!']
       : ['Hi! Hi! I am Pip! Are you from DOWN THERE? Is it true you have bridges now?', 'Big Ember woke up and he is SO grumpy. Grandma Flint will know what to do!'] }) },
