@@ -180,6 +180,11 @@ const SUITS = {
     trim(ctx, x, y, w, h, side, back) { ctx.fillStyle = '#d8343c'; ctx.fillRect(x - 0.9 + side, y + 1.5, 1.8, h - 3); if (!back) ctx.fillRect(x - w * 0.28 + side, y + 3, w * 0.56, 1.8); pill(ctx, x - w / 2 + 0.5, y + h - 1.6, w - 1, 1.6, 0.6, '#f0c53c'); },
     head(ctx, x, y, r) { sphere(ctx, x, y - r * 0.55, r, r * 0.65, ['#f4f8fc', '#b8c4d4', '#76849a', OUT]); oval(ctx, x, y - r - 2.4, 1.6, 2.8, '#d8343c'); },
   },
+  goldsuit: {
+    shirt: ['#fff2a0', '#f0c53c', '#a8801a', OUT], pants: ['#fffbe8', '#e8dcb8', '#b0a078', OUT],
+    trim(ctx, x, y, w, h, side, back) { pill(ctx, x - w / 2, y, w, 2.4, 1, '#3a60c0'); pill(ctx, x - w / 2 + 0.5, y + h - 2, w - 1, 1.6, 0.6, '#3a60c0'); if (!back) oval(ctx, x + side, y + 4.5, 1.8, 1.8, '#3a60c0'); },
+    head(ctx, x, y, r) { for (const d of [-1, 1]) poly(ctx, [[x + d * r * 0.55, y - r + 1], [x + d * r * 1.5, y + r * 0.8], [x + d * r * 0.8, y + r * 0.6]], '#f0c53c'); poly(ctx, [[x - r, y - r * 0.35], [x - r * 0.6, y - r - 2.4], [x + r * 0.6, y - r - 2.4], [x + r, y - r * 0.35]], '#f0c53c'); ctx.fillStyle = '#3a60c0'; ctx.fillRect(x - r * 0.75, y - r - 0.8, r * 1.5, 1.2); },
+  },
 };
 const RAINBOW = ['#e0484a', '#ff9a2a', '#ffe36e', '#4fbf5a', '#3a8fd0', '#9a6ad8'];
 function capeArt(ctx, kind, x, neck, w, h, side, back, t) {
@@ -463,6 +468,50 @@ function driftArt(ctx, x, y) { shadow(ctx, x + 8, y + 13, 18); sphere(ctx, x + 5
 function snowball(ctx, x, y, r) { sphere(ctx, x, y, r || 3, r || 3, SNOW); }
 
 // ---------- screen furniture ----------
+// ---------- Chapter Four: the desert folk and the pharaoh ----------
+const BANDAGE = ['#fffbe8', '#e8dcb8', '#b0a078', OUT], PHGOLD = ['#fff2a0', '#f0c53c', '#a8801a', OUT], PHBLUE = ['#8fb8ff', '#3a60c0', '#1f347a', OUT];
+// Same shape as the other bosses, so it can be drawn as one. plain = no shadow (a sand copy).
+function pharaohArt(ctx, x, y, t, stunned, jump, flash, plain) {
+  const by = y - (jump || 0);
+  if (!plain) shadow(ctx, x, y, 16);
+  rect(ctx, x - 5, by - 4, 4, 4, PHGOLD); rect(ctx, x + 1, by - 4, 4, 4, PHGOLD);
+  rect(ctx, x - 6, by - 17, 12, 14, BANDAGE);
+  ctx.fillStyle = '#b0a078'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 5, by - 15 + k * 3, 10, 0.7);
+  rect(ctx, x - 9, by - 16, 3, 9, BANDAGE); rect(ctx, x + 6, by - 16, 3, 9, BANDAGE);
+  poly(ctx, [[x - 10, by - 18], [x - 7, by - 34], [x + 7, by - 34], [x + 10, by - 18]], OUT);
+  poly(ctx, [[x - 9, by - 19], [x - 6.4, by - 33], [x + 6.4, by - 33], [x + 9, by - 19]], '#f0c53c');
+  ctx.fillStyle = '#3a60c0'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 7 - k * 0.5, by - 30 + k * 3.4, 14 + k, 1.4);
+  sphere(ctx, x, by - 22, 5.5, 5.5, flash ? PHGOLD : BANDAGE);
+  if (stunned) { ctx.fillStyle = OUT; for (const d of [-2, 2]) ctx.fillRect(x + d - 1, by - 23, 2.4, 0.8); }
+  else eyes(ctx, x, by - 23);
+  sphere(ctx, x, by - 34, 2.4, 2.4, PHBLUE);
+  if (stunned) bossStars(ctx, x, by - 40, t);
+}
+function desertArt(ctx, kind, x, y, t) {
+  shadow(ctx, x, y, 12);
+  if (kind === 'beetle') {
+    const b = Math.sin(t / 8) * 1.5;
+    for (const d of [-1, 1]) oval(ctx, x + d * 8, y - 13 + b, 5, 2.6, 'rgba(220,245,255,0.8)');
+    sphere(ctx, x, y - 10 + b, 6, 7, PHGOLD); sphere(ctx, x, y - 18 + b, 3.6, 3, PHGOLD); ctx.fillStyle = OUT; ctx.fillRect(x - 0.4, y - 15 + b, 0.8, 11); eyes(ctx, x, y - 19 + b);
+    return;
+  }
+  if (kind === 'mews') {
+    const C = ['#8a8aa0', '#55556a', '#33334a', OUT];
+    sphere(ctx, x, y - 6, 6, 6, C); sphere(ctx, x, y - 15, 5.5, 4.8, C);
+    poly(ctx, [[x - 6, y - 22], [x - 1.5, y - 18], [x - 5.5, y - 14]], '#33334a'); poly(ctx, [[x + 6, y - 22], [x + 1.5, y - 18], [x + 5.5, y - 14]], '#33334a');
+    for (const d of [-2, 2]) { oval(ctx, x + d, y - 15.5, 1.2, 1.4, '#ffe36e'); ctx.fillStyle = OUT; ctx.fillRect(x + d - 0.3, y - 16.5, 0.6, 2); }
+    ctx.strokeStyle = '#55556a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 5, y - 3); ctx.quadraticCurveTo(x + 13, y - 4, x + 11, y - 13 - Math.sin(t / 20) * 2); ctx.stroke();
+    return;
+  }
+  const tuk = kind === 'tuk';
+  rect(ctx, x - 4, y - 3, 3, 3, BOOT); rect(ctx, x + 1, y - 3, 3, 3, BOOT);
+  rect(ctx, x - 6, y - (tuk ? 17 : 14), 12, tuk ? 14 : 11, tuk ? PHBLUE : RED);
+  const hy = y - (tuk ? 21 : 18);
+  sphere(ctx, x, hy, 4.5, 4.5, SKIN);
+  if (tuk) { sphere(ctx, x, hy - 5, 6, 3.5, BANDAGE); oval(ctx, x, hy + 4, 4, 3, '#e8e8e8'); ctx.fillStyle = OUT; ctx.fillRect(x - 3, hy, 2, 0.8); ctx.fillRect(x + 1, hy, 2, 0.8); }
+  else { sphere(ctx, x, hy - 3.5, 5, 3, HAIR); sphere(ctx, x + 5, hy - 2, 2.4, 2.4, HAIR); eyes(ctx, x, hy); rect(ctx, x + 6, y - 12, 7, 9, BANDAGE); }
+}
+
 const INK = 'rgba(19,24,48,0.86)', TRIM = '#c9a45c';
 // A dark, rounded card with a thin gold edge, used for every message on the game screen.
 function panel(ctx, x, y, w, h, edge) {

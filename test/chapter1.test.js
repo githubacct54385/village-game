@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const Chapter1 = require('../src/chapter1.js');
 require('../src/chapter2.js');   // adds Chapter Two's rooms, so the room checks cover them too
 require('../src/chapter3.js');   // and Chapter Three's
+require('../src/chapter4.js');   // and Chapter Four's
 const Stages = require('../src/stages.js');
 const Save = require('../src/save.js');
 
@@ -147,7 +148,7 @@ test('every collectible is in the save list and has a description', () => {
   for (const id of Save.COLLECTIBLES) assert.ok(Chapter1.COLLECTIBLES[id].name && Chapter1.COLLECTIBLES[id].text, id);
   const placed = new Set();
   for (const { r } of rooms) for (const e of r.ents) if (e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]) placed.add(e.id);
-  placed.add('duck'); placed.add('stone-spoon'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown'); placed.add('lonely-mitten'); placed.add('tiny-sled');   // found by digging and by net, not lying on the ground
+  placed.add('duck'); placed.add('stone-spoon'); placed.add('fishing-hat'); placed.add('village-medal'); placed.add('slime-crown'); placed.add('lonely-mitten'); placed.add('tiny-sled'); placed.add('cat-whistle');   // found by digging and by net, not lying on the ground
   assert.deepEqual([...placed].sort(), Save.COLLECTIBLES.slice().sort());
 });
 
@@ -245,5 +246,5 @@ test('every hidden room can be found, holds a treasure and has an open way back'
     assert.ok(to.ents.some(e => e.t === 'pickup' && Chapter1.COLLECTIBLES[e.id]), to.id + ' has a collectible');
     assert.ok(to.ents.some(e => e.t === 'exit' && e.to === 'back' && !e.need), to.id + ' the way back is never locked');
   }
-  assert.equal(n, 4);
+  assert.equal(n, 5);
 });

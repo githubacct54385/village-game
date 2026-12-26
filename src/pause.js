@@ -15,11 +15,14 @@ const PauseMenu = (() => {
     hammer: 'Fire and Ice Hammer (Dad): smash, melt, freeze',
     boots: 'Lava boots: walk across cooled lava',
     launcher: 'Snowball launcher (Son): scoop, then throw',
+    mirror: 'Sun Mirror (Son): bends sunbeams',
   };
 
-  let page = 'menu', sel = 0, direct = false, item = 0, ticks = 0;
+  // A "Clues" row appears once a stage has handed out clues to remember.
+  let page = 'menu', sel = 0, direct = false, item = 0, ticks = 0, clues = [];
+  const rows = () => clues.length ? ITEMS.slice(0, 1).concat([['clues', 'Clues']], ITEMS.slice(1)) : ITEMS;
   // start = 'menu' from Esc, or 'map' when M is pressed during play (then closing it goes straight back to the game).
-  function open(start) { page = start || 'menu'; direct = page !== 'menu'; sel = 0; item = 0; if (page === 'shop') Shop.open(); }
+  function open(start) { page = start || 'menu'; clues = []; direct = page !== 'menu'; sel = 0; item = 0; if (page === 'shop') Shop.open(); }
   const toMenuPage = () => { if (direct) return 'resume'; page = 'menu'; return null; };
 
   // Returns 'resume', 'quit' or null (stay paused).
@@ -28,10 +31,10 @@ const PauseMenu = (() => {
     if (page === 'menu') {
       if (BACK.includes(code)) return 'resume';
       if (code === 'KeyM') { page = 'map'; return null; }
-      if (UP.includes(code)) sel = (sel + ITEMS.length - 1) % ITEMS.length;
-      else if (DOWN.includes(code)) sel = (sel + 1) % ITEMS.length;
+      if (UP.includes(code)) sel = (sel + rows().length - 1) % rows().length;
+      else if (DOWN.includes(code)) sel = (sel + 1) % rows().length;
       else if (PICK.includes(code)) {
-        const id = ITEMS[sel][0];
+        const id = rows()[sel][0];
         if (id === 'resume' || id === 'quit') return id;
         page = id; item = 0;
         if (id === 'shop') Shop.open();
@@ -62,7 +65,7 @@ const PauseMenu = (() => {
       ctx.font = UI_FONT(6.5, true); text(direct ? 'M or Esc: back to the game' : 'Esc: back', 8, 173, '#5a3a1a', 'left'); ctx.font = UI_FONT(8);
       return;
     }
-    ticks++;
+    ticks++; clues = info.clues || [];
     const bg = ctx.createLinearGradient(0, 0, 0, 180);
     bg.addColorStop(0, '#1a2148'); bg.addColorStop(1, '#0d1024');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 320, 190);          // down over the message strip too
@@ -74,8 +77,8 @@ const PauseMenu = (() => {
     if (page === 'menu') {
       title('PAUSED');
       ctx.font = UI_FONT(9, true);
-      ITEMS.forEach(([, label], i) => {
-        const y = 41 + i * 14.5;
+      rows().forEach(([, label], i) => {
+        const y = 40 + i * (clues.length ? 12.8 : 14.5);
         row(y, 96, 128, i === sel);
         text(label, 160, y, i === sel ? '#2b1d14' : '#fffbe0');
       });
@@ -84,13 +87,24 @@ const PauseMenu = (() => {
       if (info.extra) text(info.extra, 160, 149, '#c6a8ff');
       ctx.font = UI_FONT(7);
       text('Up / down to choose, ACTION to pick, Esc to go back', 160, 172, '#a8a8c0');
+    } else if (page === 'clues') {
+      title('Clues');
+      panel(ctx, 12, 31, 296, 128);
+      ctx.font = UI_FONT(7);
+      let y = 45;
+      for (const c of clues) {
+        let line = '';
+        for (const w of c.split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 276 && line) { text(line, 22, y, '#fffbe0', 'left'); y += 10; line = w; } else line = t; }
+        text(line, 22, y, '#fffbe0', 'left'); y += 15;
+      }
+      text('ACTION or Esc: back', 160, 172, '#a8a8c0');
     } else if (page === 'settings') {
       title('Sound and keys');
       ctx.font = UI_FONT(8, true);
       const o = Options.read();
-      const rows = ['Music: ' + (o.music ? 'on' : 'off'), 'Sound effects: ' + (o.sounds ? 'on' : 'off'),
+      const lines = ['Music: ' + (o.music ? 'on' : 'off'), 'Sound effects: ' + (o.sounds ? 'on' : 'off'),
         'Keyboard: Dad ' + Options.controls('dad').label + ', Son ' + Options.controls('son').label];
-      rows.forEach((label, i) => {
+      lines.forEach((label, i) => {
         const y = 60 + i * 20;
         row(y, 44, 232, i === item);
         text(label, 160, y, i === item ? '#2b1d14' : '#fffbe0');
@@ -100,7 +114,7 @@ const PauseMenu = (() => {
     } else if (page === 'inventory') {
       title('Inventory');
       ctx.font = UI_FONT(7.5);
-      const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook', 'hammer', 'boots', 'launcher'].filter(t => (info.tools || []).includes(t)));
+      const have = ['sword', 'stick'].concat(['net', 'shovel', 'lantern', 'hook', 'hammer', 'boots', 'launcher', 'mirror'].filter(t => (info.tools || []).includes(t)));
       panel(ctx, 16, 31, 288, 128);
       have.forEach((t, i) => { oval(ctx, 27, 39.4 + i * 12, 2, 2, '#ffe36e'); text(TOOLS[t], 34, 42 + i * 12, '#fffbe0', 'left'); });
       if (info.keys > 0) text('Keys: ' + info.keys, 34, 42 + have.length * 12, '#ffd34d', 'left');

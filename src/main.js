@@ -25,14 +25,14 @@
   }
   const stopAll = () => { Adventure.stop(); Raft.stop(); Sled.stop(); };
   const chapterDone = () => !!(save && (save.stage > 8 || (save.stage === 8 && save.checkpoint === 1)));
-  const allDone = () => !!(save && save.stage === 19 && save.checkpoint === 1);
+  const allDone = () => !!(save && save.stage === 28 && save.checkpoint === 1);
   // replay = playing a stage again from Chapter Select: finishing it goes back there, and progress is not rewound.
   let replay = false;
   function inventory(stageId, test, withLater) {
-    if (test) { const g = Stages.byId(stageId).grants; return { tools: withLater ? Save.TOOLS.slice() : g.tools, helped: g.helped, collectibles: [], quests: [], chests: [] }; }
+    if (test) { const g = Stages.byId(stageId).grants; return { tools: withLater ? Save.TOOLS.slice() : g.tools, helped: g.helped, collectibles: [], quests: [], chests: [], scarabs: [] }; }
     // Chapter Two always gets the tools it needs, so a save that is missing one can never be stuck.
     const tools = stageId > 8 ? [...new Set(save.tools.concat(Stages.byId(stageId).grants.tools))] : save.tools;
-    return { tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests, chests: save.chests };
+    return { tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests, chests: save.chests, scarabs: save.scarabs };
   }
   // withLater = a test run that brings every tool, to try an old stage the way a returning family sees it.
   function play(stageId, fromCheckpoint, test, isReplay, withLater) {
@@ -50,14 +50,14 @@
     if (replay) { buildSelect(); show('select'); return; }
     play(save.stage, false, false);
   }
-  function update(fn) { save = fn(save || Save.blank()); save.chapter = save.stage > 13 ? 3 : save.stage > 8 ? 2 : 1; Save.write(save); }
+  function update(fn) { save = fn(save || Save.blank()); save.chapter = save.stage > 19 ? 4 : save.stage > 13 ? 3 : save.stage > 8 ? 2 : 1; Save.write(save); }
 
   function buildSelect() {
     const list = $('selectList'); list.textContent = '';
-    const waiting = Chests.waiting(save.tools, save.chests);
+    const waiting = Chests.waiting(save.tools, save.chests), suns = Scarabs.waiting(save.tools, save.scarabs);
     for (const st of Stages.LIST.filter(x => x.id <= Math.max(8, save.stage))) {
       const b = document.createElement('button');
-      b.textContent = 'Stage ' + st.id + ': ' + st.name + (waiting.includes(st.id) ? ' (hidden treasure!)' : '');
+      b.textContent = 'Stage ' + st.id + ': ' + st.name + (waiting.includes(st.id) ? ' (hidden treasure!)' : '') + (suns.includes(st.id) ? ' (a golden sun!)' : '');
       b.onclick = () => play(st.id, false, false, true);
       list.appendChild(b);
     }
@@ -79,7 +79,7 @@
   $('mapBtn').onclick = () => {
     const cur = save ? save.stage : 1, have = (save && save.collectibles) || [];
     const done = Stages.LIST.map(x => x.id).filter(id => allDone() || id < cur);
-    GameMap.draw(hiRes($('mapCanvas')), { done, current: cur, treasure: save ? Chests.waiting(save.tools, save.chests) : [], quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
+    GameMap.draw(hiRes($('mapCanvas')), { done, current: cur, treasure: save ? [...new Set(Chests.waiting(save.tools, save.chests).concat(Scarabs.waiting(save.tools, save.scarabs)))] : [], quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
     show('map');
   };
   $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };
@@ -115,7 +115,7 @@
       b.disabled = !st.ready;
       b.onclick = () => play(st.id, false, true);
       row.appendChild(b);
-      if (Chests.LIST.some(c => c.stage === st.id)) {
+      if (Chests.LIST.concat(Scarabs.LIST).some(c => c.stage === st.id)) {
         const c = document.createElement('button');
         c.textContent = 'With later tools';
         c.onclick = () => play(st.id, false, true, false, true);
@@ -154,14 +154,14 @@
 
   Adventure.hooks.onCheckpoint = id => { if (!replay) update(v => Object.assign(v, { stage: id, checkpoint: 1 })); };
   Adventure.hooks.onCollect = id => update(v => { if (!v.collectibles.includes(id)) v.collectibles.push(id); return v; });
-  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : kind === 'chest' ? v.chests : v.helped; if (!l.includes(id)) l.push(id); return v; });
+  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : kind === 'chest' ? v.chests : kind === 'scarab' ? v.scarabs : v.helped; if (!l.includes(id)) l.push(id); return v; });
   Adventure.hooks.onComplete = id => {
     if (!replay && save.stage === id) update(v => Object.assign(v, { stage: id + 1, checkpoint: 0 }));
     afterStage(id);
   };
   // Finishing Chapter One moves the family on to Chapter Two. Replays never move progress backwards.
   Adventure.hooks.onFinish = id => {
-    if (!replay && save.stage === id) update(v => Object.assign(v, id === 8 ? { stage: 9, checkpoint: 0 } : id === 13 ? { stage: 14, checkpoint: 0 } : { checkpoint: 1 }));
+    if (!replay && save.stage === id) update(v => Object.assign(v, id === 8 ? { stage: 9, checkpoint: 0 } : id === 13 ? { stage: 14, checkpoint: 0 } : id === 19 ? { stage: 20, checkpoint: 0 } : { checkpoint: 1 }));
     toMenu();
   };
   Adventure.hooks.onExit = () => { if (replay) { buildSelect(); show('select'); } else toMenu(); };
@@ -170,6 +170,7 @@
     if (allDone()) { buildSelect(); show('select'); return; }
     if (save && save.stage === 8 && save.checkpoint === 1) update(v => Object.assign(v, { stage: 9, checkpoint: 0 }));   // finished Chapter One in an earlier version
     if (save && save.stage === 13 && save.checkpoint === 1) update(v => Object.assign(v, { stage: 14, checkpoint: 0 }));   // finished Chapter Two before Chapter Three existed
+    if (save && save.stage === 19 && save.checkpoint === 1) update(v => Object.assign(v, { stage: 20, checkpoint: 0 }));   // finished Chapter Three before Chapter Four existed
     const st = Stages.byId(save && save.stage) && Stages.byId(save.stage).ready ? save.stage : Stages.firstPlayable().id;
     play(st, !!(save && save.checkpoint), false);
   };

@@ -21,6 +21,8 @@ This is a **first draft of Chapters One, Two and Three**. New Game starts at the
 
 **Chapter Three, the Frozen Tundra** (stages 14 to 19) starts when Chapter Two is finished: Snowdrop, a village of snowmen whose faces are going missing, a **snowball launcher** for the son, Jingle the reindeer, a **sled ride** along the cliffs, a battle with the **Snow Giant**, and giving every snowman the right face back. See [the Chapter Three notes](docs/CHAPTER_THREE.md).
 
+**Chapter Four, the Pharaoh's Mystery** (stages 20 to 28) starts when Chapter Three is finished: a desert village, the **Sun Mirror** for the son, the Lost Dunes where a wrong turn blows you back, a pyramid full of puzzles, a pharaoh to outsmart and a boulder to outrun. The mirror also wakes six golden suns hidden in the earlier chapters. See [the Chapter Four notes](docs/CHAPTER_FOUR.md) (spoilers).
+
 Dad is strong (he pushes rocks and carries planks) and the son is small (he squeezes through narrow gaps and digs). Every puzzle needs both of you. See [the plan](docs/PLAN.md), and [decisions and open questions](docs/OPEN_QUESTIONS.md) from the first full build.
 
 ![Meet the Fishmonger](docs/screenshots/stage1-fishmonger.png)
