@@ -113,6 +113,8 @@ function person(ctx, x, y, look, o) {
   shadow(ctx, x, y, bodyW + 4);
   const wear = o.wear || (typeof Wallet !== 'undefined' ? Wallet.outfit(look.who) : {});   // silly shop things: looks only
   const boot = BOOT_COLORS[wear.boots] || look.boot;
+  const suit = SUITS[wear.suit];
+  if (suit) look = Object.assign({}, look, { shirt: suit.shirt, pants: suit.pants, trim: suit.trim });
   if (wear.trail && walking) trailArt(ctx, wear.trail, x, y, fx, fy, t);
   const cape = () => wear.cape && capeArt(ctx, wear.cape, x, neck, bodyW, bodyH, side, back, t);
   if (!back) cape();
@@ -156,10 +158,29 @@ function person(ctx, x, y, look, o) {
     for (const ex of side ? [side * headR * 0.62] : [-headR * 0.62, headR * 0.62]) oval(ctx, x + ex, hy + 1.8, 0.9, 0.55, 'rgba(230,90,80,0.45)');
   }
   look.hair(ctx, x, hy, headR, side, back);
+  if (suit && suit.head && !wear.hat) suit.head(ctx, x, hy, headR, side, back);
   if (wear.hat) hatArt(ctx, wear.hat, x, hy - headR + 0.6, headR, t);
 }
 // ---------- silly shop things ----------
 const BOOT_COLORS = { pinkboots: ['#ffc0e0', '#ff6ab0', '#c03a7a', '#7a1f4a'], bananaboots: ['#fff6a0', '#ffd820', '#c89a10', '#6a4a08'] };
+// Full outfits: they change the clothes, and some put something on the head (a bought hat goes there instead).
+const SUITS = {
+  dragonsuit: {
+    shirt: ['#ff9a5a', '#e0502a', '#9a2a14', OUT], pants: ['#e0502a', '#c03a1c', '#7a1f10', OUT],
+    trim(ctx, x, y, w, h, side, back) { if (!back) oval(ctx, x + side, y + h * 0.6, w * 0.24, h * 0.36, '#ffd860'); else for (let i = 0; i < 3; i++) poly(ctx, [[x - 2, y + 2 + i * 3], [x + 2, y + 2 + i * 3], [x, y - 1 + i * 3]], '#ffd860'); },
+    head(ctx, x, y, r) { for (const d of [-1, 1]) poly(ctx, [[x + d * r * 0.35, y - r + 1], [x + d * r * 0.95, y - r - 3.5], [x + d * r * 0.85, y - r * 0.4]], '#ffd860'); poly(ctx, [[x - 1.8, y - r + 0.8], [x, y - r - 3], [x + 1.8, y - r + 0.8]], '#e0502a'); },
+  },
+  snowsuit: {
+    shirt: ['#ffffff', '#eef6ff', '#b8d0e8', OUT], pants: ['#eef6ff', '#dbe9f8', '#a8c0dc', OUT],
+    trim(ctx, x, y, w, h, side, back) { pill(ctx, x - w / 2, y, w, 2.4, 1, '#3a7fe0'); if (!back) for (const k of [4.2, 7]) oval(ctx, x + side, y + Math.min(k, h - 1), 0.9, 0.9, OUT); },
+    head(ctx, x, y, r) { rect(ctx, x - r * 0.75, y - r - 4.5, r * 1.5, 5, ['#5a5a6a', '#2c2c3a', '#141420', OUT]); rect(ctx, x - r, y - r - 0.5, r * 2, 2, ['#5a5a6a', '#2c2c3a', '#141420', OUT]); },
+  },
+  knight: {
+    shirt: ['#f4f8fc', '#b8c4d4', '#76849a', OUT], pants: ['#b8c4d4', '#96a4ba', '#66748a', OUT],
+    trim(ctx, x, y, w, h, side, back) { ctx.fillStyle = '#d8343c'; ctx.fillRect(x - 0.9 + side, y + 1.5, 1.8, h - 3); if (!back) ctx.fillRect(x - w * 0.28 + side, y + 3, w * 0.56, 1.8); pill(ctx, x - w / 2 + 0.5, y + h - 1.6, w - 1, 1.6, 0.6, '#f0c53c'); },
+    head(ctx, x, y, r) { sphere(ctx, x, y - r * 0.55, r, r * 0.65, ['#f4f8fc', '#b8c4d4', '#76849a', OUT]); oval(ctx, x, y - r - 2.4, 1.6, 2.8, '#d8343c'); },
+  },
+};
 const RAINBOW = ['#e0484a', '#ff9a2a', '#ffe36e', '#4fbf5a', '#3a8fd0', '#9a6ad8'];
 function capeArt(ctx, kind, x, neck, w, h, side, back, t) {
   const flap = Math.sin(t / 9) * 0.8, lean = side ? -side * 4 : 0, top = neck + 1, bottom = neck + h + 3;

@@ -36,7 +36,7 @@ test('coins and shop things survive export and import', () => {
 });
 
 test('older saves load with an empty purse', () => {
-  const { coins, bought, worn, ...v2 } = Save.blank();
+  const { coins, bought, worn, chests, ...v2 } = Save.blank();
   const text = JSON.stringify(v2);
   global.localStorage = { getItem: () => text, setItem() {} };
   assert.deepEqual(Save.load(), Save.blank());
@@ -84,7 +84,7 @@ function engine() {
     document: { getElementById: canvas, createElement: canvas, addEventListener() {} },
     localStorage: { getItem: () => null, setItem() {} }, performance: { now: () => 0 }, requestAnimationFrame() {}, Math,
   });
-  for (const f of ['art', 'scenery', 'sound', 'save', 'options', 'shop', 'stages', 'map', 'pause', 'chapter1', 'chapter2', 'chapter3', 'adventure']) {
+  for (const f of ['art', 'scenery', 'sound', 'save', 'options', 'shop', 'stages', 'map', 'pause', 'chapter1', 'chapter2', 'chapter3', 'chests', 'adventure']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', f + '.js'), 'utf8'), box, { filename: f + '.js' });
   }
   return vm.runInContext('({ Adventure, Wallet })', box);

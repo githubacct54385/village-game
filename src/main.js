@@ -28,21 +28,22 @@
   const allDone = () => !!(save && save.stage === 19 && save.checkpoint === 1);
   // replay = playing a stage again from Chapter Select: finishing it goes back there, and progress is not rewound.
   let replay = false;
-  function inventory(stageId, test) {
-    if (test) { const g = Stages.byId(stageId).grants; return { tools: g.tools, helped: g.helped, collectibles: [], quests: [] }; }
+  function inventory(stageId, test, withLater) {
+    if (test) { const g = Stages.byId(stageId).grants; return { tools: withLater ? Save.TOOLS.slice() : g.tools, helped: g.helped, collectibles: [], quests: [], chests: [] }; }
     // Chapter Two always gets the tools it needs, so a save that is missing one can never be stuck.
     const tools = stageId > 8 ? [...new Set(save.tools.concat(Stages.byId(stageId).grants.tools))] : save.tools;
-    return { tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests };
+    return { tools, helped: save.helped, collectibles: save.collectibles, quests: save.quests, chests: save.chests };
   }
-  function play(stageId, fromCheckpoint, test, isReplay) {
+  // withLater = a test run that brings every tool, to try an old stage the way a returning family sees it.
+  function play(stageId, fromCheckpoint, test, isReplay, withLater) {
     if (!Stages.byId(stageId) || !Stages.byId(stageId).ready) { note('That stage is not built yet.'); return; }
     if (!test && !save) { save = Save.blank(); Save.write(save); }
     replay = !!isReplay;
     if (test) Wallet.load({ coins: 100 }, null); else openPurse();   // test runs get pocket money and save nothing
     show(null); $('game').focus();
-    if (stageId === 7) Raft.start(fromCheckpoint, test, inventory(stageId, test));
-    else if (Stages.byId(stageId).sled) Sled.start(stageId, fromCheckpoint, test, inventory(stageId, test));
-    else Adventure.start(stageId, fromCheckpoint, test, inventory(stageId, test));
+    if (stageId === 7) Raft.start(fromCheckpoint, test, inventory(stageId, test, withLater));
+    else if (Stages.byId(stageId).sled) Sled.start(stageId, fromCheckpoint, test, inventory(stageId, test, withLater));
+    else Adventure.start(stageId, fromCheckpoint, test, inventory(stageId, test, withLater));
   }
   // Where the story goes after a stage: the next one, or back to Chapter Select when replaying.
   function afterStage(stageId) {
@@ -53,9 +54,10 @@
 
   function buildSelect() {
     const list = $('selectList'); list.textContent = '';
+    const waiting = Chests.waiting(save.tools, save.chests);
     for (const st of Stages.LIST.filter(x => x.id <= Math.max(8, save.stage))) {
       const b = document.createElement('button');
-      b.textContent = 'Stage ' + st.id + ': ' + st.name;
+      b.textContent = 'Stage ' + st.id + ': ' + st.name + (waiting.includes(st.id) ? ' (hidden treasure!)' : '');
       b.onclick = () => play(st.id, false, false, true);
       list.appendChild(b);
     }
@@ -77,7 +79,7 @@
   $('mapBtn').onclick = () => {
     const cur = save ? save.stage : 1, have = (save && save.collectibles) || [];
     const done = Stages.LIST.map(x => x.id).filter(id => allDone() || id < cur);
-    GameMap.draw(hiRes($('mapCanvas')), { done, current: cur, quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
+    GameMap.draw(hiRes($('mapCanvas')), { done, current: cur, treasure: save ? Chests.waiting(save.tools, save.chests) : [], quest: !(save && save.quests.includes('lost-things')) && cur === 8, got: have.length, total: Save.COLLECTIBLES.length });
     show('map');
   };
   $('collectBtn').onclick = () => { buildCollectibles(); show('collectibles'); };
@@ -113,6 +115,12 @@
       b.disabled = !st.ready;
       b.onclick = () => play(st.id, false, true);
       row.appendChild(b);
+      if (Chests.LIST.some(c => c.stage === st.id)) {
+        const c = document.createElement('button');
+        c.textContent = 'With later tools';
+        c.onclick = () => play(st.id, false, true, false, true);
+        row.appendChild(c);
+      }
       if (st.ready && st.hasCheckpoint) {
         const c = document.createElement('button');
         c.textContent = 'From checkpoint';
@@ -146,7 +154,7 @@
 
   Adventure.hooks.onCheckpoint = id => { if (!replay) update(v => Object.assign(v, { stage: id, checkpoint: 1 })); };
   Adventure.hooks.onCollect = id => update(v => { if (!v.collectibles.includes(id)) v.collectibles.push(id); return v; });
-  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : v.helped; if (!l.includes(id)) l.push(id); return v; });
+  Adventure.hooks.onGrant = (kind, id) => update(v => { const l = kind === 'tool' ? v.tools : kind === 'quest' ? v.quests : kind === 'chest' ? v.chests : v.helped; if (!l.includes(id)) l.push(id); return v; });
   Adventure.hooks.onComplete = id => {
     if (!replay && save.stage === id) update(v => Object.assign(v, { stage: id + 1, checkpoint: 0 }));
     afterStage(id);

@@ -196,6 +196,23 @@ const Adventure = (() => {
     for (const [dx, dy] of [[-3, 0], [-2, -2], [0, -3], [2, -2], [3, 0], [2, 2], [0, 3], [-2, 2]]) ctx.fillRect(x + 8 + dx, y + 6 + dy, 1, 1);
     if (ready) sparkle(ctx, x + 8, y - 3, t);
   }
+  // A treasure chest on tile (x, y). left = the steps still sealing it.
+  function chestArt(ctx, x, y, open, left, t) {
+    const WOODEN = ['#c58a52', '#9a6234', '#64391a', OUT], BAND = ['#fff2a0', '#f0c53c', '#a8801a', OUT];
+    shadow(ctx, x + 8, y + 15, 14);
+    if (open) { rect(ctx, x + 1, y - 1, 14, 5, WOODEN); rect(ctx, x + 1, y + 8, 14, 7, WOODEN); pill(ctx, x + 3, y + 8.5, 10, 2, 1, '#2b1d14'); return; }
+    rect(ctx, x + 1, y + 3, 14, 12, WOODEN); rect(ctx, x + 1, y + 7, 14, 2, BAND); rect(ctx, x + 6.5, y + 6, 3, 4, BAND);
+    const step = left[0];
+    if (step === 'ice' || step === 'frost' || step === 'cold') {
+      pill(ctx, x - 1, y - 1, 18, 18, 4, step === 'cold' ? 'rgba(255,255,255,0.75)' : 'rgba(170,230,255,0.55)');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, y + 1, 6, 1); ctx.fillRect(x + 2, y + 3, 1, 4);
+      if (step === 'frost') for (const [dx, dy] of [[-1, 4], [15, 2], [13, 13]]) sparkle(ctx, x + dx, y + dy, t + dx * 7);
+    }
+    if (step === 'bell') { sphere(ctx, x + 8, y - 2, 4, 4, BAND); rect(ctx, x + 3, y + 0.5, 10, 2, BAND); }
+    if (step === 'icicle') { collectibleArt(ctx, 'icicle', x + 8, y - 4); sparkle(ctx, x + 13, y - 8, t); }
+    if (step === 'campfire') for (let i = 0; i < 3; i++) flame(ctx, x + 2 + i * 6, y + 13 - (i === 1 ? 3 : 0), t + i * 9);
+    if (step === 'rock') for (const [dx, dy] of [[3, 4], [12, 5], [8, 12]]) sphere(ctx, x + dx, y + dy, 4.5, 4, ['#c8c8c8', '#8a8a95', '#55555f', OUT]);
+  }
   function stoneArt(ctx, x, y, found) {
     if (found) { sphere(ctx, x + 8, y + 12, 5, 3, ['#9a9a9a', '#6a6a72', '#3a3a42', OUT]); return; }
     sphere(ctx, x + 8, y + 10, 6, 4.5, ROCK);
@@ -365,6 +382,7 @@ const Adventure = (() => {
     for (const b of ents('torch')) if (overlap(r, { x: b.col * T + 4, y: OY + b.row * T + 8, w: 8, h: 7 })) return true;
     if (!ignoreRock && rt.rock && overlap(r, rt.rock)) return true;
     for (const b of ents('drift')) if (overlap(r, { x: b.col * T + 3, y: OY + b.row * T + 7, w: 10, h: 8 })) return true;
+    for (const b of ents('chest')) if (overlap(r, { x: b.col * T + 2, y: OY + b.row * T + 7, w: 12, h: 8 })) return true;
     for (const b of rt.blocks) if (b !== skipBlock && overlap(r, b)) return true;
     return false;
   }
@@ -694,9 +712,12 @@ const Adventure = (() => {
   }
   // ---------------------------------------------------------------- Chapter Three: the snowball launcher and faces
   const RANGE = 150, AMMO = 5;
+  // Snowballs work in the tundra, and anywhere else that has a snow drift to scoop from.
+  const snowy = () => room.theme === 'tundra' || ents('drift').length > 0;
   // What a snowball would be thrown at: the closest bell still to be hit, or a slime.
   function aim(p) {
     const list = ents('target').filter(t => !s.flags[t.id]).map(t => ({ x: tileCx(t.col), y: tileCy(t.row) }))
+      .concat(ents('chest').filter(wantsBall).map(c => ({ x: tileCx(c.col), y: tileCy(c.row) })))
       .concat(rt.enemies.filter(e => e.state === 'live').map(e => ({ x: e.x, y: e.y - 6 })));
     let best = null, bd = RANGE;
     for (const q of list) {
@@ -708,7 +729,7 @@ const Adventure = (() => {
     return best;
   }
   function launch(p) {
-    if (p !== sonP || !hasTool('launcher') || room.theme !== 'tundra') return false;
+    if (p !== sonP || !hasTool('launcher') || !snowy()) return false;
     const to = aim(p);
     if (!(s.ammo > 0)) { if (!to) return false; say('No snowballs! Stand by a snow drift and press ' + sonP.actName + ' to scoop.', 200); return true; }
     s.ammo--; const dir = to || { dx: p.face.x, dy: p.face.y };
@@ -723,6 +744,7 @@ const Adventure = (() => {
         s.flags[t.id] = true; b.t = 0; Sound.play('bell'); burst(tileCx(t.col), tileCy(t.row), '#bff0ff', 14);
         say(t.look === 'icicle' ? 'CRACK! The shiny icicle drops down!' : 'DING! A hit!', 160);
       }
+      for (const c of ents('chest')) if (b.t > 0 && wantsBall(c) && Math.hypot(b.x - tileCx(c.col), b.y - tileCy(c.row)) < 11) { b.t = 0; Sound.play('bell'); doStep(c); }
       for (const e of rt.enemies) if (b.t > 0 && e.state === 'live' && Math.hypot(b.x - e.x, b.y - (e.y - 6)) < 10) { pay(e); e.state = 'sleep'; e.sleepT = 360; b.t = 0; Sound.play('pop'); }
       const tx = Math.floor(b.x / T), ty = Math.floor((b.y - OY) / T), ch = (rt.grid[ty] || [])[tx];
       if (b.t > 0 && (ch === undefined || ch === '#' || ch === 'T' || gateRects().some(g => overlap({ x: b.x - 2, y: b.y - 2, w: 4, h: 4 }, g)))) b.t = 0;
@@ -758,7 +780,49 @@ const Adventure = (() => {
     return false;
   }
 
+  // ---------------------------------------------------------------- treasure chests (see chests.js)
+  const opened = c => s.inv.chests.includes(c.id);
+  const stepsLeft = c => c.steps.filter(k => !s.flags[c.id + '_' + k]);
+  // Does this chest still need a snowball?
+  const wantsBall = c => !opened(c) && ['bell', 'campfire', 'icicle'].includes(stepsLeft(c)[0]) && Chests.needs(c).every(hasTool);
+  function openChest(c) {
+    s.inv.chests.push(c.id); if (!testRun) hooks.onGrant('chest', c.id);
+    Sound.play('victory'); drop(tileCx(c.col), tileCy(c.row) - 8, Chests.PAY); burst(tileCx(c.col), tileCy(c.row), '#ffe36e', 30);
+    say('Treasure! ' + Chests.PAY + ' coins for the family purse!', 260);
+  }
+  function doStep(c) {
+    const step = stepsLeft(c)[0];
+    s.flags[c.id + '_' + step] = true; burst(tileCx(c.col), tileCy(c.row), step === 'campfire' || step === 'rock' ? '#c8c8c8' : '#bff0ff', 18);
+    if (!stepsLeft(c).length) { openChest(c); return; }
+    Sound.play('solved'); say(step === 'icicle' ? 'CRACK! The icicle drops. Now Dad can smash the rocks!' : 'One seal gone!', 240);
+  }
+  // ACTION next to a chest: do the hammer or digging step, or say what is missing.
+  function chestAction(p) {
+    for (const c of ents('chest')) if (!opened(c) && near(p, [[c.col, c.row]], 24, 22)) {
+      const step = stepsLeft(c)[0];
+      if (!step) { openChest(c); return true; }
+      if (!Chests.needs(c).every(hasTool)) {
+        say({ ice: 'A chest frozen in ice! It looks like it needs fire.', bell: 'A chest with a little bell. If only we could hit it with something...', cold: 'A chest buried in frosty snow. Too cold to dig without warm scarves!', campfire: 'A campfire is in the way of that chest. Something cold might put it out.', icicle: 'A shiny icicle holds that chest shut. If only we could hit it...', frost: 'A chest with a strange frosty lock. Come back with scarves and ice.' }[step], 240);
+        return true;
+      }
+      if (step === 'bell' || step === 'campfire' || step === 'icicle') {
+        if (p === sonP && s.ammo > 0) return false;                    // throw the snowball
+        say('This needs a snowball! Son: scoop some at the snow drift, then press ' + sonP.actName + ' to throw.', 240); return true;
+      }
+      if (step === 'cold') {
+        if (p !== sonP) { say('Let the little one dig! Son: press ' + sonP.actName + '.', 200); return true; }
+        Sound.play('dig'); doStep(c); return true;
+      }
+      const mood = step === 'ice' ? 'fire' : step === 'frost' ? 'ice' : null;
+      if (p !== dadP) { say('That is a job for Dad and the hammer!', 180); return true; }
+      if (mood && s.hammer !== mood) { Sound.play('clang'); say('That needs ' + mood.toUpperCase() + '! Switch with ' + dadP.modeName + '.', 220); return true; }
+      startSwing(p, null, 'hammer'); doStep(c); return true;
+    }
+    return false;
+  }
+
   function interactInner(p) {
+    if (chestAction(p)) return true;
     if (mountainAction(p)) return true;
     if (tundraAction(p)) return true;
     // 1. villagers
@@ -1006,7 +1070,7 @@ const Adventure = (() => {
     const q = stageId === 8 ? (s.inv.quests.includes('lost-things') || (s.flags.hatBack && s.flags.pinBack) ? 'done!' : 'hat ' + (s.flags.hatBack ? 'back' : 'missing') + ', rolling pin ' + (s.flags.pinBack ? 'back' : 'missing')) : '';
     return {
       goal: room.goal(s), extra: q ? 'Side quest, The Lost Things: ' + q : stageId === 14 ? 'Side quest, Pim\'s Face: ' + (s.inv.quests.includes('pims-face') ? 'done!' : ['pimHat', 'pimNose', 'pimEyes'].filter(k => s.flags[k]).length + ' of 3 found') : '',
-      map: { done: Stages.LIST.map(x => x.id).filter(id => id < stageId), current: stageId, quest: stageId === 8 && !s.inv.quests.includes('lost-things'), got: s.inv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length },
+      map: { done: Stages.LIST.map(x => x.id).filter(id => id < stageId), current: stageId, treasure: Chests.waiting(s.inv.tools, s.inv.chests), quest: stageId === 8 && !s.inv.quests.includes('lost-things'), got: s.inv.collectibles.length, total: Object.keys(Chapter1.COLLECTIBLES).length },
       tools: s.inv.tools, keys: s.keys, collectibles: s.inv.collectibles,
     };
   }
@@ -1114,6 +1178,7 @@ const Adventure = (() => {
   // Coloured light from things that shine.
   function drawLights() {
     for (const k of ents('pickup')) if (!rt.taken[k.id] && !(s.inv.collectibles.includes(k.id) && !k.flag) && !(k.hidden && !s.flags[k.hidden]) && !(k.tool && hasTool(k.tool))) glow(scene, tileCx(k.col), tileCy(k.row), 15 + Math.sin(f / 14) * 2, '255,230,140', 0.4);
+    for (const c of ents('chest')) if (!opened(c)) glow(scene, tileCx(c.col), tileCy(c.row), 16, '255,220,120', 0.4);
     for (const t of ents('torch')) if (s.flags[t.id]) glow(scene, tileCx(t.col), tileCy(t.row) - 8, 20 + Math.sin(f / 5) * 2, '255,150,40', 0.6);
     for (const ru of ents('rune')) if (rt.lit[ru.id]) glow(scene, tileCx(ru.col), tileCy(ru.row), 22, ru.color === 'red' ? '255,80,80' : ru.color === 'blue' ? '90,160,255' : '90,255,140', 0.7);
     for (const z of ents('freeze')) if (!s.flags[z.id]) for (const [c, r] of z.at) glow(scene, tileCx(c) + 6, tileCy(r), 10, '120,220,255', 0.5);
@@ -1212,6 +1277,11 @@ const Adventure = (() => {
       scene.fillStyle = 'rgba(0,0,0,0.25)'; scene.fillRect(cx - 5, cy + 7, 10, 2);
       collectibleArt(scene, k.id, cx, cy); sparkle(scene, cx + 6, cy - 7, f + k.col);
     }
+    for (const c of ents('chest')) items.push({ y: OY + c.row * T + 15, draw: () => {
+      const x = c.col * T, y = OY + c.row * T;
+      chestArt(scene, x, y, opened(c), stepsLeft(c), f);
+      if (!opened(c) && Chests.needs(c).every(hasTool) && f % 60 < 40) sparkle(scene, x + 15, y - 2, f);
+    } });
     for (const q of ents('shop')) items.push({ y: OY + q.row * T + 16, draw: () => stallArt(scene, q.col * T, OY + q.row * T, f) });
     for (const q of rt.coins) items.push({ y: q.y + 3, draw: () => { shadow(scene, q.x, q.y + 4, 6); coinArt(scene, q.x, q.y + Math.sin(f / 14 + q.x) * 1.2, f + q.x); } });
     for (const b of rt.blocks) {
@@ -1293,7 +1363,7 @@ const Adventure = (() => {
       const still = roomT < 2 || (!walking && !p.sw && roomT % 600 > 420);   // after standing a while they look out at you
       p.sprite(scene, p.x, p.y, { face: still ? { x: 0, y: 1 } : p.face, walk: walking ? f + (p === sonP ? 7 : 0) : 0, t: f });
       if (s.hands[p.who]) pieceArt(scene, s.hands[p.who], Math.round(p.x), Math.round(p.y) - 33, 1.3);
-      if (p === sonP && hasTool('launcher') && room.theme === 'tundra') for (let k = 0; k < (s.ammo || 0); k++) oval(scene, p.x - 6 + k * 3, p.y + 3, 1.2, 1.2, '#4a90d0');
+      if (p === sonP && hasTool('launcher') && snowy()) for (let k = 0; k < (s.ammo || 0); k++) oval(scene, p.x - 6 + k * 3, p.y + 3, 1.2, 1.2, '#4a90d0');
       if (p === sonP && s.water) sphere(scene, Math.round(p.x), Math.round(p.y) - 29, 4, 4, ['#d8f1ff', '#3a8fd0', '#1f5a9a', OUT]);
       if (p === dadP && s.carry) plankIcon(scene, Math.round(p.x), Math.round(p.y) - 36);
       if (p.sw) swingArt(scene, Math.round(p.x), Math.round(p.y) - 9, p.face.x, p.face.y, p.sw.t / p.sw.dur, p.sw.kind);
@@ -1420,7 +1490,7 @@ const Adventure = (() => {
     // inv: what the family already owns ({tools, helped, collectibles}). fromCheckpoint starts in the stage's checkpoint room.
     start(id, fromCheckpoint, test, inv) {
       stageId = id; stage = Chapter1.stages[id]; testRun = !!test; applyControls(); KEYS = {}; paused = false; mode = 'play'; f = 0; particles = []; toastT = 0; doneT = 0; tugAt = { dad: -999, son: -999 };
-      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, ammo: 0, hands: { dad: null, son: null }, planks: 0, carry: false, water: false, hammer: 'fire', keys: 0, completePending: false, took: {} };
+      s = { flags: Object.assign({}, fromCheckpoint && stage.cpFlags), inv: { tools: (inv && inv.tools || []).slice(), helped: (inv && inv.helped || []).slice(), collectibles: (inv && inv.collectibles || []).slice(), quests: (inv && inv.quests || []).slice(), chests: (inv && inv.chests || []).slice() }, gotTools: [], gotItems: [], gateOpen: {}, ammo: 0, hands: { dad: null, son: null }, planks: 0, carry: false, water: false, hammer: 'fire', keys: 0, completePending: false, took: {} };
       enterRoom(fromCheckpoint && stage.checkpoint ? stage.rooms[stage.checkpoint] : stage.rooms[stage.start], false);
       titleT = 170; titleText = ['STAGE ' + id, stage.name];
       running = true; acc = 0; lastT = performance.now();

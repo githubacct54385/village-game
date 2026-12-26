@@ -1,7 +1,7 @@
 // Save system: localStorage plus JSON export/import with strict validation.
 const Save = (() => {
   const KEY = 'villageGame.save';
-  const VERSION = 3;            // 2 added the finished side quests, 3 the coins and shop. Older files still load.
+  const VERSION = 4;            // 2 added the finished side quests, 3 the coins and shop, 4 the treasure chests. Older files still load.
   const MAX_BYTES = 100 * 1024;
   const TOOLS = ['net', 'shovel', 'hook', 'sword', 'lantern', 'hammer', 'boots', 'launcher'];
   const VILLAGERS = ['fishmonger', 'baker', 'goat', 'flint', 'mitten', 'frosty', 'pim', 'moss'];
@@ -9,22 +9,24 @@ const Save = (() => {
   const QUESTS = ['lost-things', 'pims-face'];
   const FIELDS_V1 = ['chapter', 'stage', 'tools', 'helped', 'collectibles', 'checkpoint', 'best'];
   const FIELDS_V2 = FIELDS_V1.concat(['quests']);
-  const FIELDS = FIELDS_V2.concat(['coins', 'bought', 'worn']);
-  const BY_VERSION = { 1: FIELDS_V1, 2: FIELDS_V2, 3: FIELDS };
+  const FIELDS_V3 = FIELDS_V2.concat(['coins', 'bought', 'worn']);
+  const FIELDS = FIELDS_V3.concat(['chests']);
+  const BY_VERSION = { 1: FIELDS_V1, 2: FIELDS_V2, 3: FIELDS_V3, 4: FIELDS };
+  const CHESTS = ['c1-river', 'c1-cave', 'c1-baker', 'c2-village', 'c2-tunnel', 'c2-spring'];
   // Silly shop things, by where they are worn. An owned thing is written 'dad:party' or 'son:party'.
-  const SLOTS = { hat: ['party', 'propeller', 'chicken', 'crown'], cape: ['redcape', 'rainbowcape'], boots: ['pinkboots', 'bananaboots'], trail: ['sparkles', 'snowtrail', 'bubbles'] };
+  const SLOTS = { hat: ['party', 'propeller', 'chicken', 'crown'], cape: ['redcape', 'rainbowcape'], boots: ['pinkboots', 'bananaboots'], trail: ['sparkles', 'snowtrail', 'bubbles'], suit: ['dragonsuit', 'snowsuit', 'knight'] };
   const COSMETICS = ['dad', 'son'].flatMap(who => Object.values(SLOTS).flat().map(id => who + ':' + id));
   const slotOf = key => key.split(':')[0] + ':' + Object.keys(SLOTS).find(s => SLOTS[s].includes(key.split(':')[1]));
 
   function blank() {
-    return { chapter: 1, stage: 1, tools: [], helped: [], collectibles: [], checkpoint: 0, best: 0, quests: [], coins: 0, bought: [], worn: [] };
+    return { chapter: 1, stage: 1, tools: [], helped: [], collectibles: [], checkpoint: 0, best: 0, quests: [], coins: 0, bought: [], worn: [], chests: [] };
   }
 
-  // An older save has no quests or coins yet. Anything that is not exactly an older shape is left alone to fail validation.
+  // An older save has no quests, coins or chests yet. Anything that is not exactly an older shape is left alone to fail validation.
   function upgrade(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
     const keys = Object.keys(data);
-    const old = [FIELDS_V1, FIELDS_V2].find(f => keys.length === f.length && f.every(k => keys.includes(k)));
+    const old = [FIELDS_V1, FIELDS_V2, FIELDS_V3].find(f => keys.length === f.length && f.every(k => keys.includes(k)));
     if (!old) return data;
     const full = blank();
     for (const k of old) full[k] = data[k];
@@ -59,6 +61,7 @@ const Save = (() => {
     if (!isInt(data.coins, 0, 9999)) return { ok: false, error: 'Bad coin count.' };
     if (!isList(data.bought, COSMETICS)) return { ok: false, error: 'Bad shop list.' };
     if (!isList(data.worn, data.bought) || new Set(data.worn.map(slotOf)).size !== data.worn.length) return { ok: false, error: 'Bad outfit.' };
+    if (!isList(data.chests, CHESTS)) return { ok: false, error: 'Bad chest list.' };
     return { ok: true, data: Object.fromEntries(FIELDS.map(k => [k, data[k]])) };
   }
 
@@ -67,7 +70,7 @@ const Save = (() => {
     let obj;
     try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'That is not a save file.' }; }
     if (!obj || typeof obj !== 'object' || obj.game !== 'village-game') return { ok: false, error: 'That is not a Village Game save.' };
-    const fields = [1, 2, VERSION].includes(obj.version) ? BY_VERSION[obj.version] : null;
+    const fields = [1, 2, 3, VERSION].includes(obj.version) ? BY_VERSION[obj.version] : null;
     if (!fields) return { ok: false, error: 'This save is from a different version.' };
     // An old file may only hold what its own version had.
     if (obj.version !== VERSION && obj.data && typeof obj.data === 'object' && Object.keys(obj.data).some(k => !fields.includes(k))) return { ok: false, error: 'Save has unexpected fields.' };
@@ -92,7 +95,7 @@ const Save = (() => {
     return JSON.stringify({ game: 'village-game', version: VERSION, data, checksum: checksum(data) }, null, 2);
   }
 
-  return { blank, load, write, validate, parseFile, exportText, TOOLS, COLLECTIBLES, QUESTS, SLOTS, COSMETICS };
+  return { blank, load, write, validate, parseFile, exportText, TOOLS, COLLECTIBLES, QUESTS, SLOTS, COSMETICS, CHESTS };
 })();
 
 // Lets the tests load this file in Node. Browsers ignore it.
